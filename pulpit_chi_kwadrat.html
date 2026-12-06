@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pulpit: testy chi-kwadrat</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Titan+One&family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&family=Caveat+Brush&display=swap">
+<style>
+
+/* Layout: notebook-style pulpit — sticky data panel on the left, live stat tiles + charts on the right, practice below. Single light look, same as the class decks. */
+:root{
+  --paper:#ffffff; --ink:#111111; --soft:#5d5a63; --line:#e6e3ea;
+  --red:#e3201b; --yellow:#ffc21a; --blue:#1f78c8; --green:#22a447;
+  --yellowBg:#fff6d6; --blueBg:#e6f1fb; --redBg:#fde6e5; --greenBg:#e5f6ea;
+  --f-display:"Titan One","Arial Black",Impact,sans-serif;
+  --f-body:"Courier Prime","Courier New",Courier,monospace;
+  --f-hand:"Caveat Brush","Comic Sans MS",cursive;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5;margin:0}
+.wrap{max-width:1280px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px;display:flex;flex-direction:column;gap:28px}
+h1,h2,h3{font-family:var(--f-display);font-weight:400;margin:0;text-wrap:balance;line-height:1.1}
+h1{font-size:clamp(1.9rem,4.5vw,3rem)}
+h2{font-size:clamp(1.35rem,2.6vw,1.8rem)}
+h3{font-size:1.1rem}
+p{margin:0}
+.eyebrow{font-weight:700;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--soft)}
+.hand{font-family:var(--f-hand);font-size:1.5em;line-height:1}
+.tn{font-variant-numeric:tabular-nums}
+button,input,textarea,select{font:inherit;color:inherit}
+.btn{background:var(--paper);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:.3em .75em;font-weight:700;cursor:pointer;transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.btn.sel{background:var(--ink);color:var(--paper)}
+.btn:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* header */
+header.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end;border-bottom:6px solid var(--ink);padding-bottom:18px}
+header.top .credit{text-align:right;font-size:.9rem}
+header.top .credit b{display:inline-block;border-bottom:5px solid var(--yellow);line-height:1.1}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.9rem}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.legend i{width:14px;height:14px;border:2px solid var(--ink);display:inline-block}
+
+/* main grid */
+.main{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:24px;align-items:start}
+.panel{border:3px solid var(--ink);box-shadow:6px 6px 0 var(--yellow);padding:16px;display:flex;flex-direction:column;gap:12px;position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);background:var(--paper)}
+.vals-head{display:flex;justify-content:space-between;gap:8px;font-size:.78rem;font-weight:700;color:var(--soft)}
+.vals{display:flex;flex-wrap:wrap;gap:4px;max-height:240px;overflow-y:auto;background:var(--yellowBg);border:2px solid var(--ink);padding:8px}
+.vals span{border:1.5px solid var(--ink);background:var(--paper);padding:0 .35em;font-size:.85rem;cursor:pointer}
+.vals span.out{background:var(--ink);color:var(--paper)}
+.vals span.on{background:var(--red);color:var(--paper);border-color:var(--red)}
+.panel .hint{font-size:.82rem;color:var(--soft)}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.presets .btn{font-size:.8rem;padding:.15em .5em;box-shadow:2px 2px 0 var(--ink)}
+.err{color:var(--red);font-weight:700;font-size:.85rem}
+.add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.add input{border:2px solid var(--ink);padding:.25em .5em;min-width:0}
+
+.right{display:flex;flex-direction:column;gap:22px;min-width:0}
+.groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.group{border:3px solid var(--ink);padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.group.c{box-shadow:6px 6px 0 var(--yellow)} .group.d{box-shadow:6px 6px 0 var(--blue)} .group.s{box-shadow:6px 6px 0 var(--red)}
+.group h3 .hand{font-size:1.2em;margin-right:4px}
+.group.c h3 .hand{color:#c78f00}.group.d h3 .hand{color:var(--blue)}.group.s h3 .hand{color:var(--red)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tile{border-top:2px solid var(--line);padding-top:6px;display:flex;flex-direction:column;gap:0;cursor:help;min-width:0}
+.tile .k{font-size:.78rem;color:var(--soft);font-weight:700}
+.tile .v{font-family:var(--f-display);font-size:1.45rem;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tile .v.small{font-size:1.05rem}
+.tile.full{grid-column:1/-1}
+.tile[aria-expanded="true"] .k{color:var(--ink)}
+.tipbox{font-size:.85rem;background:var(--blueBg);border-left:5px solid var(--blue);padding:8px 10px}
+.pill{display:inline-block;border:2px solid currentColor;padding:0 .45em;font-weight:700;font-size:.8rem;line-height:1.5}
+.pill.g{color:#16773a;background:var(--greenBg)}.pill.y{color:#8a5f00;background:var(--yellowBg)}.pill.r{color:#b3150f;background:var(--redBg)}.pill.b{color:#145a96;background:var(--blueBg)}
+
+.charts{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
+.card{border:3px solid var(--ink);padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.card svg{width:100%;height:auto;display:block}
+.card svg text{font-family:var(--f-body);fill:var(--ink)}
+.toggles{display:flex;flex-wrap:wrap;gap:12px;font-size:.85rem;font-weight:700}
+.toggles label{display:inline-flex;gap:5px;align-items:center;cursor:pointer}
+
+.readout{border:3px solid var(--ink);background:var(--yellowBg);padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.readout .apa{background:var(--paper);border:2px dashed var(--ink);padding:8px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+.readout .apa .btn{font-size:.8rem;padding:.1em .5em;box-shadow:2px 2px 0 var(--ink)}
+
+/* practice */
+.section{display:flex;flex-direction:column;gap:14px}
+.section > header{display:flex;flex-direction:column;gap:4px}
+.lab{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:20px;align-items:start}
+.tasks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.tasks button{width:100%;text-align:left;border:3px solid var(--ink);background:var(--paper);padding:8px 10px;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center}
+.tasks button:hover{background:var(--yellowBg)}
+.tasks button[aria-pressed="true"]{box-shadow:5px 5px 0 var(--red);background:var(--yellowBg)}
+.tasks button.done{background:var(--greenBg)}
+.tasks .n{font-family:var(--f-display);font-size:1.3rem;width:1.6em;text-align:center}
+.tasks button.done .n{color:#16773a}
+.tasks .tt{font-weight:700;font-size:.92rem;line-height:1.25}
+.labcard{border:3px solid var(--ink);box-shadow:6px 6px 0 var(--red);padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.labcard svg{width:100%;height:auto;display:block}
+.labcard svg text{font-family:var(--f-body);fill:var(--ink)}
+.taskbox{background:var(--yellowBg);border:2px solid var(--ink);padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.taskbox.ok{background:var(--greenBg)}
+.conds{display:flex;flex-wrap:wrap;gap:6px}
+.sliders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px}
+.sliders label{display:flex;flex-direction:column;gap:2px;font-weight:700;font-size:.9rem}
+.sliders small{font-weight:400;color:var(--soft)}
+.sliders input{width:100%;accent-color:var(--red)}
+.labstats{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.95rem}
+@media (max-width:820px){.lab{grid-template-columns:1fr}.sliders{grid-template-columns:1fr}}
+.ch{border:3px solid var(--ink);padding:10px 12px;display:flex;flex-direction:column;gap:6px;transition:background .25s}
+.ch.done{background:var(--greenBg)}
+.ch .st{font-weight:700;font-size:.85rem}
+.ch.done .st{color:#16773a}
+.ch .st::before{content:"☐ "}
+.ch.done .st::before{content:"☑ "}
+.score{font-family:var(--f-display);font-size:1.4rem}
+
+.cheat-wrap{overflow-x:auto;border:3px solid var(--ink)}
+table.cheat{border-collapse:collapse;width:100%;min-width:720px;font-size:.92rem}
+table.cheat th{background:var(--ink);color:var(--paper);text-align:left;padding:.45em .7em}
+table.cheat td{padding:.45em .7em;border-top:2px solid var(--line);vertical-align:top}
+table.cheat td:first-child{font-weight:700;white-space:nowrap}
+table.cheat tr.sec td{background:var(--yellowBg);font-family:var(--f-display);font-weight:400;border-top:3px solid var(--ink)}
+
+.quiz{display:flex;flex-direction:column;gap:12px}
+.q{border-bottom:2px solid var(--line);padding-bottom:10px;display:flex;flex-direction:column;gap:6px}
+.q .opts{display:flex;flex-wrap:wrap;gap:6px}
+.q .opts .btn{font-size:.85rem;padding:.15em .55em;box-shadow:2px 2px 0 var(--ink)}
+.q .opts .btn.ok{background:var(--green);border-color:var(--green);color:var(--paper)}
+.q .opts .btn.no{background:var(--red);border-color:var(--red);color:var(--paper)}
+.q .why{font-size:.85rem;color:var(--soft)}
+
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+.jam{border:3px solid var(--ink);box-shadow:6px 6px 0 var(--blue);padding:14px;display:flex;flex-direction:column;gap:8px}
+.path{font-weight:700;background:var(--blueBg);padding:.2em .5em;display:inline-block}
+footer{border-top:6px solid var(--ink);padding-top:12px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;font-size:.85rem;color:var(--soft)}
+
+@media (max-width:1050px){.groups{grid-template-columns:1fr}.charts{grid-template-columns:1fr}}
+@media (max-width:820px){.main{grid-template-columns:1fr}.panel{position:static}.two{grid-template-columns:1fr}header.top{grid-template-columns:1fr}header.top .credit{text-align:left}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ---- pulpit korelacji ---- */
+.panel{gap:10px}
+.sl{display:flex;flex-direction:column;gap:2px}
+.sl .lbl{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:.88rem}
+.sl output{font-family:var(--f-display);font-weight:400;color:var(--red);font-size:1.1rem}
+.sl input{width:100%;accent-color:var(--red)}
+.sl small{color:var(--soft);font-size:.76rem;line-height:1.3}
+.names{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+.names label{display:flex;flex-direction:column;font-size:.75rem;font-weight:700;color:var(--soft)}
+.names input{border:2px solid var(--ink);padding:.15em .4em;min-width:0;font-size:.85rem;color:var(--ink)}
+.chk{display:flex;gap:6px;align-items:center;font-size:.85rem;font-weight:700;cursor:pointer}
+.group.a{box-shadow:6px 6px 0 var(--green)}
+.group.a h3 .hand{color:var(--green)}
+.rec{font-size:.9rem;border-left:5px solid var(--ink);padding:6px 10px;background:var(--yellowBg)}
+.rec.p{border-color:var(--blue);background:var(--blueBg)}
+.rec.s{border-color:var(--red);background:var(--redBg)}
+.charts3{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px}
+.hists{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.card .pt{cursor:grab}
+.card svg.sc{touch-action:none;cursor:crosshair}
+.tipline{font-size:.82rem;color:var(--soft);min-height:1.3em}
+.warnbox{font-size:.88rem;background:var(--redBg);border-left:5px solid var(--red);padding:8px 10px}
+.chgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
+.guess{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:20px;align-items:start}
+.guess .ctl{display:flex;flex-direction:column;gap:10px}
+.verdict{font-weight:700;font-size:.9rem;border-left:6px solid var(--soft);padding:.3em .7em}
+.verdict.good{border-color:var(--green);background:var(--greenBg)}
+.verdict.warn{border-color:var(--yellow);background:var(--yellowBg)}
+.verdict.bad{border-color:var(--red);background:var(--redBg)}
+.ex{border:3px solid var(--ink);box-shadow:6px 6px 0 var(--yellow);padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.exhead{display:flex;justify-content:space-between;align-items:end;gap:10px}
+.extabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:3px solid var(--ink);padding-bottom:10px}
+.extabs button{border:3px solid var(--ink);background:var(--paper);font-weight:700;padding:.2em .7em;cursor:pointer;font-size:.9rem}
+.extabs button[aria-selected="true"]{background:var(--ink);color:var(--paper)}
+.extabs button.done{background:var(--greenBg);color:#16773a;border-color:#16773a}
+.extabs button.done[aria-selected="true"]{background:#16773a;color:#fff}
+.extask{font-size:1.15rem;font-weight:700;line-height:1.35}
+.exgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.excol{display:flex;flex-direction:column;gap:12px;min-width:0}
+.explot{padding:8px}
+@media (max-width:900px){.exgrid{grid-template-columns:1fr}}
+.exsl{border:3px solid var(--ink);background:var(--yellowBg);padding:8px 12px}
+.exsl .lbl{font-size:1rem}
+.exlive{font-size:.95rem;font-variant-numeric:tabular-nums}
+.exhintbox{background:var(--blueBg);border-left:5px solid var(--blue);padding:8px 10px;font-size:.92rem}
+.exok{background:var(--greenBg);border-left:5px solid var(--green);padding:8px 10px;font-size:.95rem}
+@media (max-width:1050px){.charts3{grid-template-columns:1fr}}
+@media (max-width:820px){.guess{grid-template-columns:1fr}.hists{grid-template-columns:1fr}}
+.typechips{display:flex;flex-wrap:wrap;gap:6px}
+.typechips .btn{font-size:.85rem}
+.typechips .btn.sel{background:var(--ink);color:var(--paper)}
+.grp{display:none}.grp.on{display:flex;flex-direction:column;gap:10px}
+
+.group .badge{display:none;font-family:var(--f-body);font-size:.7rem;font-weight:700;background:var(--ink);color:var(--paper);padding:.1em .5em;vertical-align:middle;margin-left:6px;letter-spacing:.05em;text-transform:uppercase}
+.group.pick{outline:4px solid var(--ink);outline-offset:4px}
+.group.pick .badge{display:inline-block}
+.group.dim{opacity:.6}
+.group h3{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.tiles.wide{grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr))}
+.tblwrap{overflow-x:auto}
+.etab{border-collapse:collapse;width:100%}
+.etab td{padding:3px;vertical-align:middle}
+.etab td.th{font-size:.75rem;font-weight:700;color:var(--soft)}
+.cin{width:100%;min-width:3.6em;font:inherit;font-weight:700;text-align:center;border:3px solid var(--ink);padding:.15em .2em;background:#fff}
+.tin{width:100%;min-width:4.5em;font:inherit;font-size:.8rem;border:2px solid var(--ink);padding:.15em .3em;background:var(--yellowBg)}
+.otabwrap{overflow-x:auto}
+.ot{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.ot th{background:var(--ink);color:var(--paper);padding:.35em .5em;font-size:.85rem;text-align:center}
+.ot td{border:2px solid var(--ink);padding:.3em .5em;text-align:center;vertical-align:top}
+.ot td b{font-family:var(--f-display);font-weight:400;font-size:1.25rem;display:block}
+.ot td small{display:block;font-size:.72rem;color:var(--soft);line-height:1.3}
+.ot td.rh{text-align:left;font-weight:700;background:var(--yellowBg)}
+.ot td.sum{background:#f3f1f5;font-weight:700}
+.ot td.more{background:var(--blueBg)}
+.ot td.less{background:var(--redBg)}
+.ot td.lowE{outline:3px dashed var(--red);outline-offset:-5px}
+.sw{display:inline-block;width:14px;height:14px;border:2px solid var(--ink);vertical-align:middle;margin:0 4px 0 10px}
+.sw.more{background:var(--blueBg)}.sw.less{background:var(--redBg)}.sw.lowE{border:2px dashed var(--red)}
+.tipline{font-size:.85rem;color:var(--soft)}
+.grp{display:flex;flex-direction:column;gap:10px}
+.charts3{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+ <div style="display:flex;flex-direction:column;gap:8px">
+  <div class="eyebrow">Statystyka w psychologii: testy chi-kwadrat</div>
+  <h1>Pulpit: testy chi-kwadrat</h1>
+  <p style="max-width:72ch">Wybierz test, wpisz liczebności w tabeli albo kliknij gotowy przykład. Pulpit od razu policzy χ², sprawdzi liczebności oczekiwane, poda siłę związku i podpowie, który wynik odczytać.</p>
+  <div class="legend"><span><i style="background:var(--blue)"></i>test χ²</span><span><i style="background:var(--yellow)"></i>siła związku</span><span><i style="background:var(--red)"></i>test dokładny Fishera</span><span><i style="background:var(--green)"></i>założenia</span></div>
+ </div>
+ <div class="credit"><b>mgr Michał Zięba</b><br>USWPS Poznań – materiały dydaktyczne</div>
+</header>
+
+<div class="main">
+ <aside class="panel" aria-labelledby="dataH">
+  <h2 id="dataH">Twoje dane</h2>
+  <div class="hint">Test:</div>
+  <div class="typechips" id="types"></div>
+  <div class="hint">Gotowe przykłady:</div>
+  <div class="presets" id="presets"></div>
+  <div class="grp" id="gInd">
+   <div class="hint">Wymiary tabeli (wiersze × kolumny):</div>
+   <div class="typechips" id="dims"></div>
+   <div class="names"><label>Zmienna w wierszach<input id="nameR"></label><label>Zmienna w kolumnach<input id="nameC"></label></div>
+  </div>
+  <div class="grp" id="gGof">
+   <div class="hint">Liczba kategorii:</div>
+   <div class="typechips" id="kcat"></div>
+   <div class="names" style="grid-template-columns:1fr"><label>Nazwa zmiennej<input id="nameG"></label></div>
+   <div class="hint">Rozkład teoretyczny:</div>
+   <div class="typechips" id="pmode"></div>
+  </div>
+  <div class="tblwrap"><table class="etab" id="etab"></table></div>
+  <div class="hint" id="tabHint"></div>
+  <div class="row"><button class="btn" type="button" id="x2">Wszystko × 2</button><button class="btn" type="button" id="half">Wszystko ÷ 2</button></div>
+ </aside>
+
+ <div class="right">
+  <div class="groups">
+   <section class="group d" id="g1"><h3><span class="hand">χ²</span> <span id="g1t">Test χ²</span> <span class="badge">odczytaj</span></h3>
+    <div class="tiles">
+     <div class="tile full"><span class="k" id="k1">χ²</span><span class="v" id="v1">–</span></div>
+     <div class="tile"><span class="k">p</span><span class="v small" id="p1">–</span></div>
+     <div class="tile"><span class="k">N</span><span class="v small" id="n1">–</span></div>
+    </div></section>
+   <section class="group c" id="g2"><h3><span class="hand">V</span> <span id="g2t">Siła związku</span></h3>
+    <div class="tiles">
+     <div class="tile full"><span class="k" id="k2">V Craméra</span><span class="v" id="v2">–</span></div>
+     <div class="tile"><span class="k" id="k2b">współczynnik C</span><span class="v small" id="c2">–</span></div>
+     <div class="tile"><span class="k" id="k2c">phi (φ)</span><span class="v small" id="f2">–</span></div>
+    </div></section>
+   <section class="group s" id="g3"><h3><span class="hand">F</span> <span id="g3t">Test dokładny Fishera</span> <span class="badge">odczytaj</span></h3>
+    <div class="tiles">
+     <div class="tile full"><span class="k">p (dwustronne)</span><span class="v" id="v3">–</span></div>
+     <div class="tile full"><span class="k" id="k3b">kiedy?</span><span class="v small" id="e3" style="font-family:var(--f-body);font-size:.85rem">–</span></div>
+    </div></section>
+  </div>
+  <section class="group a" aria-labelledby="gA"><h3 id="gA"><span class="hand">✓</span> Założenia</h3>
+   <div class="tiles wide" id="aTiles"></div></section>
+  <div class="rec" id="rec"></div>
+
+  <div class="charts3">
+   <div class="card"><h3 id="c1h">Obserwowane i oczekiwane</h3><div id="otab" class="otabwrap"></div><div class="tipline" id="c1t"></div></div>
+   <div class="card"><h3>Gdzie wypada nasz wynik?</h3><svg id="dist" viewBox="0 0 440 360" role="img" aria-label="Rozkład chi-kwadrat z zaznaczoną wartością"></svg><div class="tipline" id="c2t"></div></div>
+  </div>
+  <div class="card"><h3 id="c3h">Procenty</h3><svg id="bars" viewBox="0 0 900 320" role="img" aria-label="Wykres procentów"></svg><div class="tipline" id="c3t"></div></div>
+
+  <div class="readout"><h3>Jak to opisać?</h3><p id="desc"></p>
+   <div class="apa"><span id="apa"></span><button class="btn" type="button" id="copy">Kopiuj</button></div></div>
+ </div>
+</div>
+
+<section class="section" aria-labelledby="cH">
+ <header><div class="eyebrow">Ściąga</div><h2 id="cH">Test zgodności czy test niezależności?</h2></header>
+ <div class="cheat-wrap"><table class="cheat">
+  <thead><tr><th></th><th>Test zgodności (dobroci dopasowania)</th><th>Test niezależności</th></tr></thead>
+  <tbody>
+   <tr class="sec"><td colspan="3">Kiedy</td></tr>
+   <tr><td>Ile zmiennych</td><td><b>jedna</b> zmienna kategorialna</td><td><b>dwie</b> zmienne kategorialne (tabela krzyżowa)</td></tr>
+   <tr><td>Pytanie</td><td>Czy rozkład w próbie zgadza się z rozkładem teoretycznym (np. równym podziałem albo danymi z populacji)?</td><td>Czy zmienne są ze sobą powiązane?</td></tr>
+   <tr><td>H<sub>0</sub></td><td>rozkład w próbie = rozkład teoretyczny</td><td>zmienne są niezależne</td></tr>
+   <tr class="sec"><td colspan="3">Liczenie</td></tr>
+   <tr><td>Liczebność oczekiwana</td><td>E = N × proporcja teoretyczna</td><td>E = suma wiersza × suma kolumny / N</td></tr>
+   <tr><td>Stopnie swobody</td><td>df = k − 1</td><td>df = (w − 1) × (k − 1)</td></tr>
+   <tr><td>Siła efektu</td><td>(rzadko podawana)</td><td><b>V Craméra</b> (w tabeli 2 × 2 równe φ), współczynnik kontyngencji C</td></tr>
+   <tr><td>Zapis</td><td>χ²(3, N = 100) = 11,12; <i>p</i> = 0,011</td><td>χ²(1, N = 160) = 18,91; <i>p</i> &lt; 0,001; <i>V</i> = 0,34</td></tr>
+   <tr class="sec"><td colspan="3">Założenia</td></tr>
+   <tr><td>Wspólne</td><td colspan="2">Dane to <b>liczebności</b>, zmienne nominalne lub porządkowe, każda osoba w <b>jednej</b> komórce, liczebności <b>oczekiwane</b> ≥ 5 w co najmniej 80% komórek i żadna &lt; 1. W tabeli 2 × 2 przy za małych E: <b>test dokładny Fishera</b>.</td></tr>
+   <tr><td>Progi V Craméra</td><td colspan="2">df* = min(w − 1, k − 1). Dla df* = 1: 0,10 słaby, 0,30 umiarkowany, 0,50 silny. Dla df* = 2: 0,07; 0,21; 0,35. Dla df* = 3: 0,06; 0,17; 0,29 (Cohen, 1988).</td></tr>
+  </tbody></table></div>
+</section>
+
+<div class="two">
+ <section class="section" aria-labelledby="qH"><header><div class="eyebrow">Sprawdź się</div><h2 id="qH">Szybki quiz</h2></header>
+  <div class="quiz" id="quiz"></div><div class="row"><span class="score" id="qScore">0 / 8</span><button class="btn" type="button" id="qReset" style="font-size:.8rem">Od nowa</button></div></section>
+ <section class="section" aria-labelledby="jH"><header><div class="eyebrow">W programie</div><h2 id="jH">Jak to zrobić w Jamovi?</h2></header>
+  <div class="jam"><h3>Test zgodności</h3><span class="path">Analizy → Częstości → N wyników: test dobroci dopasowania χ²</span><p>Przenieś zmienną do pola <b>Zmienna</b>. Domyślnie Jamovi sprawdza <b>równy podział</b>. Inne proporcje wpisz w <b>Oczekiwane proporcje</b>. Zaznacz <b>Oczekiwane liczebności</b>.</p></div>
+  <div class="jam"><h3>Test niezależności</h3><span class="path">Analizy → Częstości → Tabele krzyżowe: próby niezależne (test χ²)</span><p>Jedna zmienna do <b>Wierszy</b>, druga do <b>Kolumn</b>. W <b>Statystykach</b> zaznacz χ², <b>test dokładny Fishera</b> (dla 2 × 2), <b>Phi i V Craméra</b>. W <b>Komórkach</b> zaznacz liczebności <b>oczekiwane</b> i procenty <b>w kolumnach</b>.</p></div>
+  <div class="jam"><h3>Dane już w formie tabeli?</h3><span class="path">pole Liczebności (Counts)</span><p>Jeśli zamiast danych surowych masz gotową tabelę (np. kolumny płeć, palenie i liczba osób), przenieś kolumnę z liczbą osób do pola <b>Liczebności</b>.</p></div>
+  <p class="hint">Nazwy poleceń mogą się nieco różnić w zależności od wersji językowej Jamovi.</p>
+ </section>
+</div>
+
+<footer><span>mgr Michał Zięba, USWPS Poznań – materiały dydaktyczne</span><span>Testy chi-kwadrat</span></footer>
+</div>
+<script>
+(function(){
+/* ---- statystyka: rozkłady, losowanie, testy ---- */
+function lgamma(x){const g=7,c=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  if(x<0.5)return Math.log(Math.PI/Math.sin(Math.PI*x))-lgamma(1-x);x-=1;let a=c[0];const t=x+g+0.5;for(let i=1;i<9;i++)a+=c[i]/(x+i);return 0.5*Math.log(2*Math.PI)+(x+0.5)*Math.log(t)-t+Math.log(a)}
+function betacf(x,a,b){const MAXIT=300,EPS=3e-14,FPMIN=1e-300;let qab=a+b,qap=a+1,qam=a-1,c=1,d=1-qab*x/qap;if(Math.abs(d)<FPMIN)d=FPMIN;d=1/d;let h=d;
+  for(let m=1;m<=MAXIT;m++){const m2=2*m;let aa=m*(b-m)*x/((qam+m2)*(a+m2));d=1+aa*d;if(Math.abs(d)<FPMIN)d=FPMIN;c=1+aa/c;if(Math.abs(c)<FPMIN)c=FPMIN;d=1/d;h*=d*c;
+    aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));d=1+aa*d;if(Math.abs(d)<FPMIN)d=FPMIN;c=1+aa/c;if(Math.abs(c)<FPMIN)c=FPMIN;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<EPS)break}return h}
+function ibeta(x,a,b){if(x<=0)return 0;if(x>=1)return 1;const bt=Math.exp(lgamma(a+b)-lgamma(a)-lgamma(b)+a*Math.log(x)+b*Math.log(1-x));
+  return x<(a+1)/(a+b+2)?bt*betacf(x,a,b)/a:1-bt*betacf(1-x,b,a)/b}
+const tPdf=(t,df)=>Math.exp(lgamma((df+1)/2)-lgamma(df/2)-0.5*Math.log(df*Math.PI)-(df+1)/2*Math.log(1+t*t/df));
+const tP2=(t,df)=>ibeta(df/(df+t*t),df/2,0.5);            /* dwustronne p */
+const tP1=(t,df)=>t>=0?tP2(t,df)/2:1-tP2(t,df)/2;          /* jednostronne p (prawy ogon) */
+const fPdf=(x,d1,d2)=>x<=0?0:Math.exp(0.5*(d1*Math.log(d1*x)+d2*Math.log(d2)-(d1+d2)*Math.log(d1*x+d2))-Math.log(x)-(lgamma(d1/2)+lgamma(d2/2)-lgamma((d1+d2)/2)));
+const fSf=(x,d1,d2)=>x<=0?1:ibeta(d2/(d2+d1*x),d2/2,d1/2);
+const nPdf=x=>Math.exp(-x*x/2)/Math.sqrt(2*Math.PI);
+function nSf(z){/* P(Z>z) */const t=1/(1+0.2316419*Math.abs(z));const d=0.3989422804014327*Math.exp(-z*z/2);
+  const p=d*t*(0.31938153+t*(-0.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))));return z>0?p:1-p}
+function tCrit(df,a){let lo=0,hi=50;for(let i=0;i<80;i++){const m=(lo+hi)/2;if(tP2(m,df)>a)lo=m;else hi=m}return (lo+hi)/2}
+function fCrit(d1,d2,a){let lo=0,hi=200;for(let i=0;i<90;i++){const m=(lo+hi)/2;if(fSf(m,d1,d2)>a)lo=m;else hi=m}return (lo+hi)/2}
+
+/* generator z ziarnem: te same wyniki przy każdym otwarciu */
+function RNG(seed){let s=seed>>>0||1;const u=()=>{s+=0x6D2B79F5;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};
+  let spare=null;const n=()=>{if(spare!==null){const v=spare;spare=null;return v}let a,b,r;do{a=2*u()-1;b=2*u()-1;r=a*a+b*b}while(r>=1||r===0);const m=Math.sqrt(-2*Math.log(r)/r);spare=b*m;return a*m};
+  const gam=k=>{if(k<1)return gam(k+1)*Math.pow(u(),1/k);const d=k-1/3,c=1/Math.sqrt(9*d);for(;;){let x,v;do{x=n();v=1+c*x}while(v<=0);v=v*v*v;const uu=u();if(uu<1-0.0331*x*x*x*x||Math.log(uu)<0.5*x*x+d*(1-v+Math.log(v)))return d*v}};
+  return {u,n,gam}}
+
+/* populacje: każda ma średnią 0 i odchylenie standardowe 1 (H0 prawdziwa, gdy grupy losujemy z tej samej) */
+const POPS={
+  normal:{name:'normalny',draw:r=>r.n()},
+  skew:{name:'lekko skośny',draw:r=>(2*r.gam(4)-8)/4},                         /* chi²(8): skośność 1 */
+  exp:{name:'silnie skośny',draw:r=>-Math.log(1-r.u())-1},                      /* wykładniczy: skośność 2 */
+  logn:{name:'skrajnie skośny',draw:r=>(Math.exp(r.n())-1.6487212707)/2.1611974158}, /* log-normalny σ=1: skośność 6,2 */
+  heavy:{name:'grube ogony',draw:r=>{const z=r.n(),c=2*r.gam(1.5);return z/Math.sqrt(c/3)/Math.sqrt(3)}}, /* t(3) */
+  unif:{name:'płaski',draw:r=>(r.u()-0.5)*3.4641016151},
+  bimod:{name:'dwumodalny',draw:r=>((r.u()<0.5?-1.5:1.5)+0.5*r.n())/1.5811388301},
+  outl:{name:'z wartościami odstającymi',draw:r=>(r.u()<0.05?5*r.n():r.n())/1.4832396974}
+};
+
+/* statystyki testowe */
+function meanVar(a){let m=0;for(const v of a)m+=v;m/=a.length;let s=0;for(const v of a)s+=(v-m)*(v-m);return [m,s/(a.length-1)]}
+function tStudent(a,b){const [m1,v1]=meanVar(a),[m2,v2]=meanVar(b),n1=a.length,n2=b.length;const sp=((n1-1)*v1+(n2-1)*v2)/(n1+n2-2);return {t:(m1-m2)/Math.sqrt(sp*(1/n1+1/n2)),df:n1+n2-2,m1,m2,s1:Math.sqrt(v1),s2:Math.sqrt(v2)}}
+function tWelch(a,b){const [m1,v1]=meanVar(a),[m2,v2]=meanVar(b),n1=a.length,n2=b.length;const q1=v1/n1,q2=v2/n2;return {t:(m1-m2)/Math.sqrt(q1+q2),df:(q1+q2)*(q1+q2)/(q1*q1/(n1-1)+q2*q2/(n2-1))}}
+function fFisher(G){const k=G.length;let N=0,gm=0;const mv=G.map(g=>{const r=meanVar(g);N+=g.length;gm+=r[0]*g.length;return r});gm/=N;
+  let ssb=0,ssw=0;G.forEach((g,i)=>{ssb+=g.length*(mv[i][0]-gm)**2;ssw+=(g.length-1)*mv[i][1]});return {F:(ssb/(k-1))/(ssw/(N-k)),d1:k-1,d2:N-k}}
+function fWelch(G){const k=G.length;const mv=G.map(meanVar);const w=G.map((g,i)=>g.length/mv[i][1]);const W=w.reduce((a,b)=>a+b,0);
+  const mw=w.reduce((s,wi,i)=>s+wi*mv[i][0],0)/W;const A=w.reduce((s,wi,i)=>s+wi*(mv[i][0]-mw)**2,0)/(k-1);
+  const L=w.reduce((s,wi,i)=>s+(1-wi/W)**2/(G[i].length-1),0);const B=1+2*(k-2)*L/(k*k-1);return {F:A/B,d1:k-1,d2:(k*k-1)/(3*L)}}
+function mannU(a,b){const all=a.map(v=>[v,0]).concat(b.map(v=>[v,1])).sort((x,y)=>x[0]-y[0]);let R1=0;all.forEach((e,i)=>{if(!e[1])R1+=i+1});
+  const n1=a.length,n2=b.length,U1=n1*n2+n1*(n1+1)/2-R1;const mu=n1*n2/2,sd=Math.sqrt(n1*n2*(n1+n2+1)/12);return {U1,U:Math.min(U1,n1*n2-U1),z:(U1-mu)/sd}}
+/* dokładny rozkład U przy H0: liczba ułożeń rang dających każdą wartość U */
+function uCounts(n1,n2){const memo=new Map();const f=(a,b)=>{const key=a+','+b;if(memo.has(key))return memo.get(key);let r;
+  if(a===0||b===0){r=[1]}else{const x=f(a-1,b),y=f(a,b-1);r=new Array(a*b+1).fill(0);x.forEach((c,u)=>r[u+b]+=c);y.forEach((c,u)=>r[u]+=c)}memo.set(key,r);return r};return f(n1,n2)}
+/* ANOVA z powtarzanym pomiarem (k pomiarów) + epsilon Greenhouse'a-Geissera z próby */
+function rmAnova(X){const n=X.length,k=X[0].length;let gm=0;const cm=new Array(k).fill(0),rm=X.map(r=>{let s=0;r.forEach((v,j)=>{s+=v;cm[j]+=v});gm+=s;return s/k});
+  gm/=n*k;cm.forEach((v,j)=>cm[j]=v/n);let ssc=0,sse=0;cm.forEach(v=>ssc+=n*(v-gm)**2);
+  X.forEach((r,i)=>r.forEach((v,j)=>{const e=v-rm[i]-cm[j]+gm;sse+=e*e}));const d1=k-1,d2=(k-1)*(n-1);
+  /* kowariancja i podwójnie scentrowana macierz -> epsilon */
+  const S=[];for(let a=0;a<k;a++){S.push([]);for(let b=0;b<k;b++){let s=0;X.forEach(r=>s+=(r[a]-cm[a])*(r[b]-cm[b]));S[a].push(s/(n-1))}}
+  const rmS=S.map(r=>r.reduce((x,y)=>x+y,0)/k),gS=rmS.reduce((x,y)=>x+y,0)/k;let tr=0,tr2=0;
+  for(let a=0;a<k;a++)for(let b=0;b<k;b++){const c=S[a][b]-rmS[a]-rmS[b]+gS;if(a===b)tr+=c;tr2+=c*c}
+  const eps=Math.min(1,Math.max(1/(k-1),tr*tr/((k-1)*tr2)));return {F:(ssc/d1)/(sse/d2),d1,d2,eps}}
+
+/* format liczb po polsku */
+const pl=(x,d=2)=>Number(x).toFixed(d).replace('.',',');
+const plp=p=>p<0.001?'< 0,001':pl(p,3);
+/* ---- dodatkowe: odwrotność rozkładu normalnego, Shapiro-Wilk, Levene, Mauchly, ANOVA ---- */
+function invNorm(p){const a=[-39.69683028665376,220.9460984245205,-275.9285104469687,138.3577518672690,-30.66479806614716,2.506628277459239],b=[-54.47609879822406,161.5858368580409,-155.6989798598866,66.80131188771972,-13.28068155288572],c=[-7.784894002430293e-03,-0.3223964580411365,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783],d=[7.784695709041462e-03,0.3224671290700398,2.445134137142996,3.754408661907416];
+  const pl=0.02425;let q,r;if(p<pl){q=Math.sqrt(-2*Math.log(p));return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}
+  if(p>1-pl){q=Math.sqrt(-2*Math.log(1-p));return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}
+  q=p-0.5;r=q*q;return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1)}
+function shapiro(x){const n=x.length;if(n<3)return {W:NaN,p:NaN};const y=[...x].sort((a,b)=>a-b);const m=[];for(let i=1;i<=n;i++)m.push(invNorm((i-0.375)/(n+0.25)));
+  let mm=0;m.forEach(v=>mm+=v*v);const u=1/Math.sqrt(n);const a=new Array(n).fill(0);
+  const an=-2.706056*u**5+4.434685*u**4-2.071190*u**3-0.147981*u*u+0.221157*u+m[n-1]/Math.sqrt(mm);
+  let phi;if(n>5){const an1=-3.582633*u**5+5.682633*u**4-1.752461*u**3-0.293762*u*u+0.042981*u+m[n-2]/Math.sqrt(mm);
+    phi=(mm-2*m[n-1]**2-2*m[n-2]**2)/(1-2*an*an-2*an1*an1);for(let i=2;i<n-2;i++)a[i]=m[i]/Math.sqrt(phi);a[n-1]=an;a[0]=-an;a[n-2]=an1;a[1]=-an1}
+  else{phi=(mm-2*m[n-1]**2)/(1-2*an*an);for(let i=1;i<n-1;i++)a[i]=m[i]/Math.sqrt(phi);a[n-1]=an;a[0]=-an}
+  if(n===3){a[0]=-Math.SQRT1_2;a[1]=0;a[2]=Math.SQRT1_2}
+  let mean=0;y.forEach(v=>mean+=v);mean/=n;let ss=0,num=0;y.forEach((v,i)=>{ss+=(v-mean)**2;num+=a[i]*v});const W=Math.min(1,num*num/ss);
+  let p;if(n===3){p=Math.max(0,Math.min(1,6/Math.PI*(Math.asin(Math.sqrt(W))-Math.asin(Math.sqrt(0.75)))))}
+  else if(n<=11){const g=0.459*n-2.273,w=-Math.log(g-Math.log(1-W)),mu=0.5440-0.39978*n+0.025054*n*n-0.0006714*n**3,s=Math.exp(1.3822-0.77857*n+0.062767*n*n-0.0020322*n**3);p=nSf((w-mu)/s)}
+  else{const l=Math.log(n),w=Math.log(1-W),mu=0.0038915*l**3-0.083751*l*l-0.31082*l-1.5861,s=Math.exp(0.0030302*l*l-0.082676*l-0.4803);p=nSf((w-mu)/s)}
+  return {W,p}}
+/* ---- korelacje ---- */
+function ranks(a){const idx=a.map((v,i)=>[v,i]).sort((x,y)=>x[0]-y[0]);const r=new Array(a.length);
+  for(let i=0;i<idx.length;){let j=i;while(j+1<idx.length&&idx[j+1][0]===idx[i][0])j++;const av=(i+j)/2+1;for(let k=i;k<=j;k++)r[idx[k][1]]=av;i=j+1}return r}
+function pearson(x,y){const n=x.length;let mx=0,my=0;for(let i=0;i<n;i++){mx+=x[i];my+=y[i]}mx/=n;my/=n;let sxy=0,sxx=0,syy=0;
+  for(let i=0;i<n;i++){const a=x[i]-mx,b=y[i]-my;sxy+=a*b;sxx+=a*a;syy+=b*b}return sxx>0&&syy>0?sxy/Math.sqrt(sxx*syy):NaN}
+const spearman=(x,y)=>pearson(ranks(x),ranks(y));
+/* istotność współczynnika korelacji: t = r·√(n−2)/√(1−r²), df = n − 2 (tak liczy Jamovi) */
+function corP(r,n){if(!isFinite(r)||n<3)return NaN;if(Math.abs(r)>=1)return 0;const t=r*Math.sqrt((n-2)/(1-r*r));return tP2(Math.abs(t),n-2)}
+const corT=(r,n)=>r*Math.sqrt((n-2)/(1-r*r));
+/* para zmiennych o DOKŁADNIE zadanej korelacji w próbie */
+function exactPair(n,r,rng){const a=[],b=[];for(let i=0;i<n;i++){a.push(rng.n());b.push(rng.n())}
+  const st=v=>{let m=0;v.forEach(x=>m+=x);m/=v.length;let s=0;v.forEach(x=>s+=(x-m)**2);s=Math.sqrt(s);return v.map(x=>(x-m)/s)};
+  const z1=st(a);let z2=st(b);let d=0;for(let i=0;i<n;i++)d+=z1[i]*z2[i];z2=st(z2.map((v,i)=>v-d*z1[i]));
+  const k=Math.sqrt(Math.max(0,1-r*r));return [z1.map(v=>v*Math.sqrt(n)),z1.map((v,i)=>(r*v+k*z2[i])*Math.sqrt(n))]}
+const mi=x=>String(x).replace('-','−');
+const pls=(x,d=2)=>mi(pl(Math.abs(x)<0.5*Math.pow(10,-d)?0:x,d));
+/* opis siły związku (Cohen 1988) */
+const sila=r=>{const a=Math.abs(r);return a<0.1?'brak lub znikomy':a<0.3?'słaby':a<0.5?'umiarkowany':'silny'};
+function levene(G){const Z=G.map(g=>{const m=g.reduce((a,b)=>a+b,0)/g.length;return g.map(v=>Math.abs(v-m))});const o=fFisher(Z);return {F:o.F,d1:o.d1,d2:o.d2,p:fSf(o.F,o.d1,o.d2)}}
+
+const NS='http://www.w3.org/2000/svg';
+const $=id=>document.getElementById(id);
+function el(tag,a,p,t){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;if(p)p.appendChild(e);return e}
+const COL={blue:'#1f78c8',red:'#e3201b',green:'#22a447',yellow:'#ffc21a',ink:'#111',grid:'#ebe8ee',soft:'#5d5a63'};
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const fmtP=p=>!isFinite(p)?'–':p<0.001?'< 0,001':pl(p,3);
+const fmtPe=p=>!isFinite(p)?'–':p<0.001?'p < 0,001':'p = '+pl(p,3);
+function niceStep(span,k){const raw=span/k,m=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/m;return (f<1.5?1:f<3?2:f<7?5:10)*m}
+function range(v,pad){let lo=Math.min(...v),hi=Math.max(...v);if(hi-lo<1e-9){lo-=1;hi+=1}const st=niceStep(hi-lo,6);return {lo:Math.floor((lo-pad*(hi-lo))/st)*st,hi:Math.ceil((hi+pad*(hi-lo))/st)*st,st}}
+const ticks=(r)=>{const o=[];for(let x=r.lo;x<=r.hi+1e-9;x+=r.st)o.push(+x.toFixed(6));return o};
+const fnum=v=>mi(String(+v.toFixed(4)).replace('.',','));
+function linfit(x,y){const n=x.length;let mx=0,my=0;for(let i=0;i<n;i++){mx+=x[i];my+=y[i]}mx/=n;my/=n;let sxy=0,sxx=0;for(let i=0;i<n;i++){sxy+=(x[i]-mx)*(y[i]-my);sxx+=(x[i]-mx)**2}const b=sxx?sxy/sxx:0;return [my-b*mx,b,mx,my]}
+function quadR2(x,y){/* R² regresji kwadratowej */const n=x.length;let mx=0;x.forEach(v=>mx+=v);mx/=n;const u=x.map(v=>v-mx),w=u.map(v=>v*v);
+  const A=[[n,0,0],[0,0,0],[0,0,0]],b=[0,0,0];const cols=[x.map(()=>1),u,w];for(let i=0;i<3;i++){for(let j=0;j<3;j++){let s=0;for(let k=0;k<n;k++)s+=cols[i][k]*cols[j][k];A[i][j]=s}let s=0;for(let k=0;k<n;k++)s+=cols[i][k]*y[k];b[i]=s}
+  const M=A.map((r,i)=>[...r,b[i]]);for(let i=0;i<3;i++){let p=i;for(let r=i+1;r<3;r++)if(Math.abs(M[r][i])>Math.abs(M[p][i]))p=r;[M[i],M[p]]=[M[p],M[i]];if(Math.abs(M[i][i])<1e-12)return 0;for(let r=0;r<3;r++)if(r!==i){const f=M[r][i]/M[i][i];for(let c=i;c<4;c++)M[r][c]-=f*M[i][c]}}
+  const be=M.map((r,i)=>r[3]/r[i]);let my=0;y.forEach(v=>my+=v);my/=n;let ss=0,se=0;for(let k=0;k<n;k++){const f=be[0]+be[1]*u[k]+be[2]*w[k];se+=(y[k]-f)**2;ss+=(y[k]-my)**2}return ss?1-se/ss:0}
+function skKu(v){const n=v.length;if(n<4)return [NaN,NaN];let m=0;v.forEach(x=>m+=x);m/=n;let m2=0,m3=0,m4=0;v.forEach(x=>{const d=x-m;m2+=d*d;m3+=d**3;m4+=d**4});m2/=n;m3/=n;m4/=n;if(!m2)return [0,0];
+  const g1=m3/m2**1.5,g2=m4/(m2*m2)-3;return [Math.sqrt(n*(n-1))/(n-2)*g1,(n-1)/((n-2)*(n-3))*((n+1)*g2+6)]}
+
+
+function hist(svg,v,color,label){svg.innerHTML='';const W=440,H=200,L=12,R=W-12,T=10,B=H-36;const n=v.length;const r=range(v,0);const k=Math.max(5,Math.min(20,Math.round(Math.sqrt(n)*1.3)));const bw=(r.hi-r.lo)/k;
+  const c=new Array(k).fill(0);v.forEach(x=>{let i=Math.floor((x-r.lo)/bw);if(i>=k)i=k-1;if(i<0)i=0;c[i]++});const mx=Math.max(...c);
+  let m=0;v.forEach(x=>m+=x);m/=n;let s=0;v.forEach(x=>s+=(x-m)**2);s=Math.sqrt(s/(n-1))||1;const peak=n*bw*nPdf(0)/s;const ym=Math.max(mx,peak)*1.08;
+  const sx=x=>L+(x-r.lo)/(r.hi-r.lo)*(R-L),sy=y=>B-y/ym*(B-T);
+  c.forEach((h,i)=>{if(h)el('rect',{x:sx(r.lo+i*bw)+.5,y:sy(h),width:Math.max(1,sx(r.lo+(i+1)*bw)-sx(r.lo+i*bw)-1),height:B-sy(h),fill:color,'fill-opacity':.55,stroke:color},svg)});
+  let d='';for(let i=0;i<=200;i++){const x=r.lo+(r.hi-r.lo)*i/200;d+=(d?'L':'M')+sx(x).toFixed(1)+' '+sy(n*bw*nPdf((x-m)/s)/s).toFixed(1)}el('path',{d,fill:'none',stroke:COL.ink,'stroke-width':2.5,'stroke-dasharray':'6 5'},svg);
+  el('line',{x1:L,x2:R,y1:B,y2:B,stroke:COL.ink,'stroke-width':3},svg);
+  ticks(r).forEach(t=>el('text',{x:sx(t),y:B+20,'text-anchor':'middle','font-size':14},svg,fnum(t)));
+  el('text',{x:R,y:T+14,'text-anchor':'end','font-size':13,fill:COL.soft},svg,'– – krzywa normalna')}
+
+
+function scatter(svg,x,y,o){svg.innerHTML='';const W=+svg.viewBox.baseVal.width,H=+svg.viewBox.baseVal.height;const L=o.L??74,R=W-16,T=o.T??16,B=H-58;
+  const rx=o.rx||range(x,.06),ry=o.ry||range(y,.06);
+  const sx=v=>L+(v-rx.lo)/(rx.hi-rx.lo)*(R-L),sy=v=>B-(v-ry.lo)/(ry.hi-ry.lo)*(B-T);
+  ticks(rx).forEach(t=>{el('line',{x1:sx(t),x2:sx(t),y1:T,y2:B,stroke:COL.grid,'stroke-width':1.5},svg);el('text',{x:sx(t),y:B+24,'text-anchor':'middle','font-size':16},svg,fnum(t))});
+  ticks(ry).forEach(t=>{el('line',{x1:L,x2:R,y1:sy(t),y2:sy(t),stroke:COL.grid,'stroke-width':1.5},svg);el('text',{x:L-8,y:sy(t)+5,'text-anchor':'end','font-size':16},svg,fnum(t))});
+  el('line',{x1:L,x2:R,y1:B,y2:B,stroke:COL.ink,'stroke-width':3},svg);el('line',{x1:L,x2:L,y1:T,y2:B,stroke:COL.ink,'stroke-width':3},svg);
+  el('text',{x:(L+R)/2,y:H-10,'text-anchor':'middle','font-size':17,'font-weight':700},svg,o.xl||'');el('text',{x:16,y:(T+B)/2,'text-anchor':'middle','font-size':17,'font-weight':700,transform:`rotate(-90 16 ${(T+B)/2})`},svg,o.yl||'');
+  const cid='c'+Math.random().toString(36).slice(2);el('rect',{x:L,y:T,width:R-L,height:B-T},el('clipPath',{id:cid},el('defs',{},svg)));const g=el('g',{'clip-path':`url(#${cid})`},svg);
+  if(o.means){const [,,mx,my]=linfit(x,y);el('line',{x1:sx(mx),x2:sx(mx),y1:T,y2:B,stroke:COL.soft,'stroke-width':2,'stroke-dasharray':'6 6'},g);el('line',{x1:L,x2:R,y1:sy(my),y2:sy(my),stroke:COL.soft,'stroke-width':2,'stroke-dasharray':'6 6'},g)}
+  if(o.line&&x.length>1){const [a,b]=linfit(x,y);el('line',{x1:sx(rx.lo),x2:sx(rx.hi),y1:sy(a+b*rx.lo),y2:sy(a+b*rx.hi),stroke:o.lc||COL.blue,'stroke-width':4,opacity:.85},g)}
+  const rr=x.length>150?5:x.length>60?7:9;
+  const pts=x.map((v,i)=>el('circle',{cx:sx(v),cy:sy(y[i]),r:o.hl&&o.hl.has(i)?rr+3:rr,fill:o.hl&&o.hl.has(i)?COL.yellow:(o.c||COL.blue),'fill-opacity':.78,stroke:o.hl&&o.hl.has(i)?COL.ink:'#fff','stroke-width':o.hl&&o.hl.has(i)?2.5:1.5,class:'pt'},g));
+  return {sx,sy,ix:px=>rx.lo+(px-L)/(R-L)*(rx.hi-rx.lo),iy:py=>ry.lo+(B-py)/(B-T)*(ry.hi-ry.lo),pts,rx,ry,L,R,T,B}}
+
+/* ---- testy nieparametryczne ---- */
+function gammaP(a,x){if(x<=0)return 0;if(x<a+1){let s=1/a,t=s;for(let n=1;n<300;n++){t*=x/(a+n);s+=t;if(t<s*1e-15)break}return s*Math.exp(-x+a*Math.log(x)-lgamma(a))}
+  let b=x+1-a,c=1e300,d=1/b,h=d;for(let i=1;i<300;i++){const an=-i*(i-a);b+=2;d=an*d+b;if(Math.abs(d)<1e-300)d=1e-300;c=b+an/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<1e-15)break}
+  return 1-Math.exp(-x+a*Math.log(x)-lgamma(a))*h}
+const chiSf=(x,df)=>1-gammaP(df/2,x/2);
+const chiPdf=(x,df)=>x<=0?0:Math.exp((df/2-1)*Math.log(x)-x/2-(df/2)*Math.log(2)-lgamma(df/2));
+function chiCrit(df,a){let lo=0,hi=200;for(let i=0;i<90;i++){const m=(lo+hi)/2;if(chiSf(m,df)>a)lo=m;else hi=m}return (lo+hi)/2}
+function rankAll(v){const idx=v.map((x,i)=>[x,i]).sort((a,b)=>a[0]-b[0]);const r=new Array(v.length);const ties=[];let i=0;
+  while(i<idx.length){let j=i;while(j+1<idx.length&&idx[j+1][0]===idx[i][0])j++;const av=(i+j)/2+1;for(let k=i;k<=j;k++)r[idx[k][1]]=av;if(j>i)ties.push(j-i+1);i=j+1}return {r,ties}}
+function kruskal(G){const all=[].concat(...G);const N=all.length;const {r,ties}=rankAll(all);let off=0,S=0;const mr=[];
+  G.forEach(g=>{let s=0;for(let i=0;i<g.length;i++)s+=r[off+i];off+=g.length;S+=s*s/g.length;mr.push(s/g.length)});
+  let H=12/(N*(N+1))*S-3*(N+1);const T=ties.reduce((a,t)=>a+t*t*t-t,0);if(T)H/=1-T/(N*N*N-N);
+  const df=G.length-1;return {H,df,p:chiSf(H,df),eps2:H/(N-1),meanRanks:mr,N}}
+function friedman(X){const n=X.length,k=X[0].length;const R=new Array(k).fill(0);let T=0;
+  X.forEach(row=>{const o=rankAll(row);o.r.forEach((v,j)=>R[j]+=v);o.ties.forEach(t=>T+=t*t*t-t)});
+  let Q=12/(n*k*(k+1))*R.reduce((a,b)=>a+b*b,0)-3*n*(k+1);Q/=1-T/(n*k*(k*k-1));
+  return {Q,df:k-1,p:chiSf(Q,k-1),meanRanks:R.map(v=>v/n),W:Q/(n*(k-1))}}
+function wilcoxonSR(a,b){const d=a.map((v,i)=>v-b[i]).filter(v=>v!==0);const n=d.length;const {r,ties}=rankAll(d.map(Math.abs));
+  let Wp=0;d.forEach((v,i)=>{if(v>0)Wp+=r[i]});const mu=n*(n+1)/4;let s2=n*(n+1)*(2*n+1)/24-ties.reduce((a,t)=>a+t*t*t-t,0)/48;
+  const z=(Wp-mu)/Math.sqrt(s2);const rrb=(Wp-(n*(n+1)/2-Wp))/(n*(n+1)/2);return {W:Wp,z,p:2*nSf(Math.abs(z)),n,rrb}}
+function mannW(a,b){const all=a.concat(b);const {r,ties}=rankAll(all);let R1=0;for(let i=0;i<a.length;i++)R1+=r[i];const n1=a.length,n2=b.length,N=n1+n2;
+  const U1=R1-n1*(n1+1)/2;const T=ties.reduce((s,t)=>s+t*t*t-t,0);const sd=Math.sqrt(n1*n2/12*((N+1)-T/(N*(N-1))));const z=(U1-n1*n2/2)/sd;
+  return {U:Math.min(U1,n1*n2-U1),U1,z,p:2*nSf(Math.abs(z)),rrb:1-2*U1/(n1*n2),R1,R2:N*(N+1)/2-R1}}
+
+/* ================= pulpit: testy chi-kwadrat ================= */
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pp=p=>!isFinite(p)?'–':p<0.001?'< 0,001':'= '+pl(p,3);
+function pill(ok,t,warn){return `<span class="pill ${ok?'g':warn?'y':'r'}">${t}</span>`}
+const PAL=['#1f78c8','#e3201b','#22a447','#ffc21a','#8e5bd6','#f08a24'];
+const pct=(x,d=1)=>pl(100*x,d)+'%';
+
+/* ---------- obliczenia ---------- */
+function indep(T){const r=T.length,c=T[0].length;const rs=T.map(row=>row.reduce((a,b)=>a+b,0));const cs=T[0].map((_,j)=>T.reduce((a,row)=>a+row[j],0));const N=rs.reduce((a,b)=>a+b,0);
+  const E=T.map((row,i)=>row.map((_,j)=>N?rs[i]*cs[j]/N:0));let x=0;T.forEach((row,i)=>row.forEach((o,j)=>{if(E[i][j]>0)x+=(o-E[i][j])**2/E[i][j]}));
+  const df=(r-1)*(c-1),m=Math.min(r-1,c-1);
+  const Z=T.map((row,i)=>row.map((o,j)=>{const e=E[i][j];const v=e*(1-rs[i]/N)*(1-cs[j]/N);return v>0?(o-e)/Math.sqrt(v):0}));
+  return {x,df,p:chiSf(x,df),E,N,rs,cs,m,V:N&&m?Math.sqrt(x/(N*m)):0,Cc:Math.sqrt(x/(x+N)),Z,ok:rs.every(v=>v>0)&&cs.every(v=>v>0)}}
+function gofT(O,P){const N=O.reduce((a,b)=>a+b,0);const E=P.map(p=>p*N);let x=0;O.forEach((o,i)=>{if(E[i]>0)x+=(o-E[i])**2/E[i]});const df=O.length-1;return {x,df,p:chiSf(x,df),E,N,ok:N>0&&P.every(p=>p>0)}}
+function lchoose(n,k){return lgamma(n+1)-lgamma(k+1)-lgamma(n-k+1)}
+function fisher2(T){const [[a,b],[c,d]]=T;const r1=a+b,r2=c+d,c1=a+c,N=r1+r2;const lo=Math.max(0,c1-r2),hi=Math.min(r1,c1);
+  const lp=x=>lchoose(r1,x)+lchoose(r2,c1-x)-lchoose(N,c1);const p0=lp(a);let s=0;for(let x=lo;x<=hi;x++){const v=lp(x);if(v<=p0+1e-7)s+=Math.exp(v)}return Math.min(1,s)}
+const vLab=(v,m)=>{const t=m<=1?[.1,.3,.5]:m===2?[.07,.21,.35]:[.06,.17,.29];return v<t[0]?'znikomy':v<t[1]?'słaby':v<t[2]?'umiarkowany':'silny'};
+
+/* ---------- stan i przykłady ---------- */
+const S={type:'ind',T:[[53,21],[32,54]],rn:['pali','nie pali'],cn:['mężczyźni','kobiety'],nameR:'palenie',nameC:'płeć',
+  O:[42,38,20],cats:['czerwone','niebieskie','zielone'],P:[50,30,20],pmode:'own',nameG:'kolor cukierka'};
+const PRE={ind:[
+  {name:'Palenie a płeć',T:[[53,21],[32,54]],rn:['pali','nie pali'],cn:['mężczyźni','kobiety'],nameR:'palenie',nameC:'płeć'},
+  {name:'Brak związku',T:[[25,25],[25,25]],rn:['pali','nie pali'],cn:['mężczyźni','kobiety'],nameR:'palenie',nameC:'płeć'},
+  {name:'Mała próba (Fisher)',T:[[7,3],[2,8]],rn:['zdał','nie zdał'],cn:['warsztaty','bez warsztatów'],nameR:'egzamin',nameC:'udział w warsztatach'},
+  {name:'Kierunek a praca (3 × 2)',T:[[30,20],[18,32],[35,15]],rn:['psychologia','prawo','informatyka'],cn:['pracuje','nie pracuje'],nameR:'kierunek studiów',nameC:'praca zarobkowa'},
+  {name:'Ogromna próba, słaby związek',T:[[540,460],[460,540]],rn:['tak','nie'],cn:['kobiety','mężczyźni'],nameR:'korzysta z terapii online',nameC:'płeć'},
+  {name:'Wykształcenie a wybór (3 × 3)',T:[[20,15,5],[15,25,20],[5,10,35]],rn:['podstawowe','średnie','wyższe'],cn:['film','teatr','koncert'],nameR:'wykształcenie',nameC:'ulubiona rozrywka'}],
+ gof:[
+  {name:'Cukierki 50/30/20',O:[42,38,20],cats:['czerwone','niebieskie','zielone'],P:[50,30,20],pmode:'own',nameG:'kolor cukierka'},
+  {name:'Aplikacje (równy podział)',O:[38,22,25,15],cats:['Fiszkownik','Quizlo','Notatnik+','Planer'],P:[25,25,25,25],pmode:'eq',nameG:'aplikacja do nauki'},
+  {name:'Uczciwa kostka?',O:[8,12,9,11,7,13],cats:['1','2','3','4','5','6'],P:[1,1,1,1,1,1].map(v=>100/6),pmode:'eq',nameG:'wynik rzutu kostką'},
+  {name:'Grupy krwi a populacja',O:[30,38,12,20],cats:['A','0','B','AB'],P:[37,31,22,10],pmode:'own',nameG:'grupa krwi'}]};
+let preSel=0;
+
+/* ---------- panel ---------- */
+function chipsTo(box,items,cur,on){box.innerHTML='';items.forEach(([k,l])=>{const b=document.createElement('button');b.type='button';b.className='btn'+(k===cur?' sel':'');b.textContent=l;b.onclick=()=>on(k);box.appendChild(b)})}
+function buildPanel(){const ind=S.type==='ind';
+  chipsTo($('types'),[['ind','Test niezależności'],['gof','Test zgodności']],S.type,k=>{if(k===S.type)return;S.type=k;preSel=0;applyPre(0)});
+  chipsTo($('presets'),PRE[S.type].map((p,i)=>[String(i),p.name]),String(preSel),k=>applyPre(+k));
+  $('gInd').style.display=ind?'':'none';$('gGof').style.display=ind?'none':'';
+  if(ind){chipsTo($('dims'),[['2x2','2 × 2'],['2x3','2 × 3'],['3x2','3 × 2'],['3x3','3 × 3']],S.T.length+'x'+S.T[0].length,k=>{const [r,c]=k.split('x').map(Number);resize(r,c)});
+    $('nameR').value=S.nameR;$('nameC').value=S.nameC}
+  else{chipsTo($('kcat'),[2,3,4,5,6].map(v=>[String(v),String(v)]),String(S.O.length),k=>resizeG(+k));
+    chipsTo($('pmode'),[['eq','równy podział'],['own','własne proporcje']],S.pmode,k=>{S.pmode=k;if(k==='eq')S.P=S.O.map(()=>100/S.O.length);unsel();buildPanel();render()});$('nameG').value=S.nameG}
+  buildTable()}
+function numIn(v,on,lab){const i=document.createElement('input');i.type='number';i.min=0;i.max=100000;i.value=v;i.className='cin';i.setAttribute('aria-label',lab);i.addEventListener('input',()=>{on(Math.max(0,Math.round(+i.value||0)));unsel();render()});return i}
+function txtIn(v,on,lab){const i=document.createElement('input');i.type='text';i.value=v;i.className='tin';i.setAttribute('aria-label',lab);i.addEventListener('input',()=>{on(i.value);render()});return i}
+function buildTable(){const t=$('etab');t.innerHTML='';
+  if(S.type==='ind'){const hr=t.insertRow();hr.insertCell().textContent='';S.cn.forEach((c,j)=>{const td=hr.insertCell();td.appendChild(txtIn(c,v=>S.cn[j]=v,'Nazwa kolumny '+(j+1)))});
+    S.T.forEach((row,i)=>{const tr=t.insertRow();const th=tr.insertCell();th.appendChild(txtIn(S.rn[i],v=>S.rn[i]=v,'Nazwa wiersza '+(i+1)));
+      row.forEach((o,j)=>{tr.insertCell().appendChild(numIn(o,v=>S.T[i][j]=v,`Liczebność: wiersz ${i+1}, kolumna ${j+1}`))})});
+    $('tabHint').textContent='Wpisz liczbę osób w każdej komórce. Nazwy wierszy i kolumn możesz zmienić.'}
+  else{const hr=t.insertRow();['kategoria','obserwowane',S.pmode==='own'?'proporcja %':''].forEach(h=>{const td=hr.insertCell();td.textContent=h;td.className='th'});
+    S.O.forEach((o,i)=>{const tr=t.insertRow();tr.insertCell().appendChild(txtIn(S.cats[i],v=>S.cats[i]=v,'Nazwa kategorii '+(i+1)));tr.insertCell().appendChild(numIn(o,v=>S.O[i]=v,'Liczebność kategorii '+(i+1)));
+      const c=tr.insertCell();if(S.pmode==='own'){const p=document.createElement('input');p.type='number';p.min=0;p.max=100;p.step='any';p.value=+S.P[i].toFixed(2);p.className='cin';p.setAttribute('aria-label','Proporcja teoretyczna kategorii '+(i+1));
+        p.addEventListener('input',()=>{S.P[i]=Math.max(0,+p.value||0);unsel();render()});c.appendChild(p)}});
+    $('tabHint').textContent=S.pmode==='own'?'Proporcje teoretyczne powinny sumować się do 100%. Jeśli nie, pulpit przeskaluje je automatycznie.':'Każda kategoria powinna mieć taką samą liczebność oczekiwaną.'}}
+function resize(r,c){const T=[],rn=[],cn=[];for(let i=0;i<r;i++){T.push([]);rn.push(S.rn[i]||'wiersz '+(i+1));for(let j=0;j<c;j++)T[i].push(S.T[i]&&S.T[i][j]!=null?S.T[i][j]:20)}for(let j=0;j<c;j++)cn.push(S.cn[j]||'kolumna '+(j+1));
+  Object.assign(S,{T,rn,cn});unsel();buildPanel();render()}
+function resizeG(k){const O=[],cats=[];for(let i=0;i<k;i++){O.push(S.O[i]!=null?S.O[i]:20);cats.push(S.cats[i]||'kategoria '+(i+1))}S.O=O;S.cats=cats;S.P=S.pmode==='eq'?O.map(()=>100/k):O.map((_,i)=>S.P[i]!=null?S.P[i]:100/k);unsel();buildPanel();render()}
+function applyPre(i){preSel=i;const p=JSON.parse(JSON.stringify(PRE[S.type][i]));Object.assign(S,p);buildPanel();render()}
+function unsel(){preSel=-1;[...$('presets').children].forEach(b=>b.classList.remove('sel'))}
+$('nameR').addEventListener('input',e=>{S.nameR=e.target.value;render()});$('nameC').addEventListener('input',e=>{S.nameC=e.target.value;render()});$('nameG').addEventListener('input',e=>{S.nameG=e.target.value;render()});
+$('x2').onclick=()=>{if(S.type==='ind')S.T=S.T.map(r=>r.map(v=>v*2));else S.O=S.O.map(v=>v*2);unsel();buildTable();render()};
+$('half').onclick=()=>{if(S.type==='ind')S.T=S.T.map(r=>r.map(v=>Math.round(v/2)));else S.O=S.O.map(v=>Math.round(v/2));unsel();buildTable();render()};
+
+/* ---------- wykres rozkładu chi-kwadrat ---------- */
+function drawDist(x,df,p){const svg=$('dist');svg.innerHTML='';const W=440,H=360,L=40,R=W-14,T=20,B=H-60;const cr=chiCrit(df,.05);
+  const xmax=Math.max(cr*1.9,Math.min(x*1.12,cr*8),df+4);const f=v=>chiPdf(v,df);let ym=0;for(let i=1;i<=200;i++){const v=xmax*i/200;const y=f(v);if(isFinite(y)&&y>ym)ym=y}ym=df===1?Math.min(ym,f(xmax*0.02)):ym;ym*=1.1;
+  const sx=v=>L+v/xmax*(R-L),sy=v=>B-Math.min(v,ym)/ym*(B-T);const st=niceStep(xmax,6);
+  for(let t=0;t<=xmax+1e-9;t+=st){el('line',{x1:sx(t),x2:sx(t),y1:T,y2:B,stroke:COL.grid,'stroke-width':1},svg);el('text',{x:sx(t),y:B+22,'text-anchor':'middle','font-size':15},svg,pl(t,st<1?1:0))}
+  const xs=Math.min(x,xmax);let d=`M${sx(xs)} ${B}`;for(let i=0;i<=120;i++){const v=xs+(xmax-xs)*i/120;d+=` L${sx(v)} ${sy(f(v))}`}d+=` L${sx(xmax)} ${B} Z`;el('path',{d,fill:'#ffb3ad',opacity:.9},svg);
+  let c='';for(let i=1;i<=300;i++){const v=xmax*i/300;const y=f(v);if(!isFinite(y))continue;c+=(c?'L':'M')+sx(v).toFixed(1)+' '+sy(y).toFixed(1)}el('path',{d:c,fill:'none',stroke:COL.blue,'stroke-width':4},svg);
+  el('line',{x1:sx(cr),x2:sx(cr),y1:T,y2:B,stroke:'#b07d00','stroke-width':3,'stroke-dasharray':'7 5'},svg);el('text',{x:sx(cr)+5,y:T+40,'font-size':14,'font-weight':700,fill:'#b07d00'},svg,'krytyczna '+pl(cr,2));
+  el('line',{x1:sx(xs),x2:sx(xs),y1:T,y2:B,stroke:COL.red,'stroke-width':4},svg);el('text',{x:sx(xs)+(xs>xmax*.7?-6:6),y:T+16,'text-anchor':xs>xmax*.7?'end':'start','font-size':15,'font-weight':700,fill:COL.red},svg,x>xmax?'nasze χ² (poza skalą) →':'nasze χ²');
+  el('line',{x1:L,x2:R,y1:B,y2:B,stroke:COL.ink,'stroke-width':3},svg);el('text',{x:(L+R)/2,y:H-14,'text-anchor':'middle','font-size':16,'font-weight':700},svg,`rozkład χ² przy df = ${df}`);
+  $('c2t').innerHTML=`Czerwone pole to <b>p ${pp(p)}</b>: tak często χ² byłoby co najmniej tak duże jak nasze, gdyby H<sub>0</sub> była prawdziwa.`}
+
+/* ---------- render ---------- */
+function render(){const ind=S.type==='ind';
+  $('g2').style.display=ind?'':'none';$('g3').style.display=ind?'':'none';
+  if(ind)renderInd();else renderGof()}
+
+function assum(E,n){const cells=[].concat(...E);const small=cells.filter(e=>e<5).length,tiny=cells.filter(e=>e<1).length;const frac=small/cells.length;const mn=Math.min(...cells);
+  let at=`<div class="tile"><span class="k">najmniejsza liczebność oczekiwana</span><span class="v small">${mn>=5?pill(true,pl(mn,2)):pill(false,pl(mn,2),mn>=1)}</span></div>`;
+  at+=`<div class="tile"><span class="k">komórki z E &lt; 5</span><span class="v small">${small===0?pill(true,'brak'):pill(false,small+' z '+cells.length+' ('+pl(100*frac,0)+'%)',frac<=.2&&!tiny)}</span></div>`;
+  at+=`<div class="tile"><span class="k">dane</span><span class="v small">${pill(true,'liczebności')}<br><small style="font-family:var(--f-body);font-size:.75rem">N = ${n}</small></span></div>`;
+  at+=`<div class="tile"><span class="k">niezależność obserwacji</span><span class="v small">${pill(true,'sprawdź sam',true)}<br><small style="font-family:var(--f-body);font-size:.75rem">każda osoba w jednej komórce?</small></span></div>`;
+  $('aTiles').innerHTML=at;return {small,tiny,frac,mn}}
+
+function renderInd(){const T=S.T,R=T.length,Cn=T[0].length;const r=indep(T);const two=R===2&&Cn===2;
+  $('g1t').textContent='Test niezależności χ²';$('k1').textContent=`χ²(${r.df})`;$('n1').textContent=r.N;
+  if(!r.ok){['v1','p1','v2','c2','f2','v3'].forEach(i=>$(i).textContent='–');$('rec').className='rec s';$('rec').innerHTML='<b>Każdy wiersz i każda kolumna muszą mieć choć jedną osobę.</b> Inaczej nie da się policzyć liczebności oczekiwanych.';$('aTiles').innerHTML='';$('otab').innerHTML='';$('bars').innerHTML='';$('dist').innerHTML='';$('desc').textContent='';$('apa').textContent='';return}
+  $('v1').textContent=pl(r.x,2);$('p1').textContent=fmtP(r.p);
+  $('v2').innerHTML=pl(r.V,2)+`<br><small style="font-family:var(--f-body);font-size:.75rem">związek ${vLab(r.V,r.m)}</small>`;$('c2').textContent=pl(r.Cc,3);$('f2').textContent=two?pl(r.V,3):'tylko dla 2 × 2';
+  const fp=two?fisher2(T):NaN;$('v3').textContent=two?fmtP(fp):'–';
+  const A=assum(r.E,r.N);
+  $('e3').textContent=two?(A.small?'Tabela 2 × 2 i E < 5: odczytaj ten wynik.':'Liczebności wystarczające: wystarczy test χ².'):'Jamovi liczy go tylko dla tabel 2 × 2.';
+  let pick=1,why;
+  if(two&&A.small){pick=3;why=`<b>Odczytaj test dokładny Fishera.</b> W ${A.small} z 4 komórek liczebność oczekiwana jest mniejsza niż 5, więc wartość p z testu χ² byłaby niewiarygodna.`+((r.p<.05)!==(fp<.05)?' Uwaga: tutaj oba testy prowadzą do <b>różnych wniosków</b>!':'')}
+  else if(A.frac>.2||A.tiny){pick=0;why=`<b>Wynik testu χ² jest niewiarygodny.</b> Za dużo komórek ma liczebność oczekiwaną &lt; 5 (${A.small} z ${R*Cn})${A.tiny?', a w niektórych E &lt; 1':''}. Zbierz więcej danych albo połącz kategorie, jeśli ma to sens merytoryczny.`}
+  else{why=`<b>Odczytaj test χ².</b> Liczebności oczekiwane są wystarczające`+(A.small?` (E &lt; 5 tylko w ${A.small} z ${R*Cn} komórek, czyli nie więcej niż 20%)`:' (wszystkie ≥ 5)')+'.'+(r.N>=1000&&r.V<.1&&r.p<.05?' Wynik jest istotny, ale związek jest <b>znikomy</b>: przy tak dużej próbie istotne staje się prawie wszystko.':'')}
+  $('g1').classList.toggle('pick',pick===1);$('g3').classList.toggle('pick',pick===3);$('g1').classList.toggle('dim',pick===3||pick===0);
+  $('rec').className='rec '+(pick===1?'p':pick===3?'s':'s');$('rec').innerHTML=why;
+  /* tabela O i E */
+  let h=`<table class="ot"><thead><tr><th>${esc(S.nameR)} \\ ${esc(S.nameC)}</th>${S.cn.map(c=>`<th>${esc(c)}</th>`).join('')}<th>razem</th></tr></thead><tbody>`;
+  T.forEach((row,i)=>{h+=`<tr><td class="rh">${esc(S.rn[i])}</td>`+row.map((o,j)=>{const e=r.E[i][j],z=r.Z[i][j];const cls=e<5?'lowE':Math.abs(z)>=1.96?(z>0?'more':'less'):'';
+    return `<td class="${cls}"><b>${o}</b><small>E = ${pl(e,2)}</small><small>${pct(r.cs[j]?o/r.cs[j]:0)} kol.</small></td>`}).join('')+`<td class="sum">${r.rs[i]}</td></tr>`});
+  h+=`<tr><td class="rh">razem</td>${r.cs.map(c=>`<td class="sum">${c}</td>`).join('')}<td class="sum">${r.N}</td></tr></tbody></table>`;$('otab').innerHTML=h;
+  $('c1h').textContent='Obserwowane (O), oczekiwane (E) i procenty w kolumnach';
+  $('c1t').innerHTML='<span class="sw more"></span> istotnie <b>więcej</b> osób niż oczekiwano <span class="sw less"></span> istotnie <b>mniej</b> (reszta standaryzowana |z| ≥ 1,96) <span class="sw lowE"></span> E &lt; 5';
+  drawDist(r.x,r.df,two&&pick===3?fp:r.p);if(two&&pick===3)$('c2t').innerHTML+=' (Przy małych E ten rozkład jest tylko przybliżeniem, dlatego odczytujemy test Fishera.)';
+  /* wykres procentów w kolumnach */
+  const svg=$('bars');svg.innerHTML='';const L=60,Rr=880,T0=16,B=250;const bw=Math.min(170,(Rr-L)/Cn-40);const sy=v=>B-v*(B-T0);
+  [0,.25,.5,.75,1].forEach(t=>{el('line',{x1:L,x2:Rr,y1:sy(t),y2:sy(t),stroke:COL.grid,'stroke-width':1.2},svg);el('text',{x:L-8,y:sy(t)+5,'text-anchor':'end','font-size':14},svg,pl(100*t,0)+'%')});
+  r.cs.forEach((cs,j)=>{const x=L+30+j*((Rr-L-30)/Cn);let acc=0;T.forEach((row,i)=>{const p=cs?row[j]/cs:0;el('rect',{x,y:sy(acc+p),width:bw,height:sy(acc)-sy(acc+p),fill:PAL[i],opacity:.88,stroke:COL.ink,'stroke-width':2},svg);
+      if(p>.07)el('text',{x:x+bw/2,y:sy(acc+p/2)+6,'text-anchor':'middle','font-size':16,'font-weight':700,fill:i===3?COL.ink:'#fff'},svg,pct(p,1));acc+=p});
+    el('text',{x:x+bw/2,y:B+22,'text-anchor':'middle','font-size':16,'font-weight':700},svg,S.cn[j].slice(0,22))});
+  el('line',{x1:L,x2:Rr,y1:B,y2:B,stroke:COL.ink,'stroke-width':3},svg);
+  let lx=L;S.rn.forEach((n,i)=>{el('rect',{x:lx,y:B+38,width:16,height:16,fill:PAL[i],stroke:COL.ink,'stroke-width':1.5},svg);el('text',{x:lx+22,y:B+51,'font-size':15},svg,n);lx+=40+n.length*9});
+  $('c3h').textContent='Procenty w kolumnach: '+S.nameR+' w każdej grupie zmiennej „'+S.nameC+'”';$('c3t').textContent='Jeśli zmienne są niezależne, słupki wyglądają podobnie. Im bardziej się różnią, tym silniejszy związek.';
+  /* opis */
+  const sig=(pick===3?fp:r.p)<.05;const pS=pick===3?`; test dokładny Fishera: p ${pp(fp)}`:'';
+  const dir=S.rn.length>=1?`Odsetek kategorii „${S.rn[0]}” wynosił ${S.cn.map((c,j)=>`${pct(r.cs[j]?T[0][j]/r.cs[j]:0)} w grupie „${c}”`).join(', ').replace(/, ([^,]*)$/,' i $1')}.`:'';
+  let apa=`Aby sprawdzić, czy zmienne „${S.nameR}” i „${S.nameC}” są ze sobą powiązane, przeprowadzono test niezależności chi-kwadrat. `;
+  if(pick===3)apa+=`Ze względu na liczebności oczekiwane mniejsze niż 5 odczytano wynik testu dokładnego Fishera. `;
+  else if(pick===1)apa+=A.small?`Liczebności oczekiwane mniejsze niż 5 wystąpiły w nie więcej niż 20% komórek. `:`Wszystkie liczebności oczekiwane przekraczały 5. `;
+  apa+=sig?`Wykazano istotny związek między zmiennymi, χ²(${r.df}, N = ${r.N}) = ${pl(r.x,2)}; p ${pp(r.p)}${pS}; V = ${pl(r.V,2)}. ${dir} Siła związku była ${vLab(r.V,r.m)==='znikomy'?'znikoma':vLab(r.V,r.m)==='słaby'?'słaba':vLab(r.V,r.m)==='umiarkowany'?'umiarkowana':'silna'}.`
+    :`Nie wykazano istotnego związku między zmiennymi, χ²(${r.df}, N = ${r.N}) = ${pl(r.x,2)}; p ${pp(r.p)}${pS}; V = ${pl(r.V,2)}. ${dir}`;
+  if(pick===0)apa='Wynik testu χ² jest niewiarygodny ze względu na zbyt małe liczebności oczekiwane. Przed opisem zbierz więcej danych albo połącz kategorie.';
+  $('apa').textContent=apa;
+  $('desc').innerHTML=sig&&pick?`Zmienne są powiązane. Kierunek związku odczytujesz z <b>procentów w kolumnach</b>, a siłę z <b>V Craméra</b>. Pisz o związku („częściej deklarowali”, „wiązało się z”), a nie o przyczynie („powoduje”).`:pick?`Brak istotnego związku nie dowodzi, że zmienne są niezależne w populacji. Oznacza tylko, że te dane <b>nie dają podstaw</b>, by odrzucić H<sub>0</sub>.`:'Najpierw popraw dane.'}
+
+function renderGof(){const k=S.O.length;const sP=S.P.reduce((a,b)=>a+b,0);const P=S.P.map(p=>sP>0?p/sP:0);const r=gofT(S.O,P);
+  $('g1t').textContent='Test zgodności χ²';$('k1').textContent=`χ²(${r.df})`;$('n1').textContent=r.N;$('g1').classList.add('pick');$('g1').classList.remove('dim');
+  if(!r.ok){['v1','p1'].forEach(i=>$(i).textContent='–');$('rec').className='rec s';$('rec').innerHTML='<b>Wpisz liczebności i dodatnie proporcje teoretyczne.</b>';$('aTiles').innerHTML='';$('otab').innerHTML='';$('bars').innerHTML='';$('dist').innerHTML='';$('apa').textContent='';$('desc').textContent='';return}
+  $('v1').textContent=pl(r.x,2);$('p1').textContent=fmtP(r.p);const A=assum([r.E],r.N);
+  let ok=!(A.frac>.2||A.tiny);$('g1').classList.toggle('pick',ok);$('g1').classList.toggle('dim',!ok);
+  $('rec').className='rec '+(ok?'p':'s');$('rec').innerHTML=ok?`<b>Odczytaj test zgodności χ².</b> Liczebności oczekiwane są wystarczające${A.small?' (E &lt; 5 w nie więcej niż 20% kategorii)':' (wszystkie ≥ 5)'}.`+(Math.abs(sP-100)>0.5&&S.pmode==='own'?` Proporcje sumowały się do ${pl(sP,1)}%, więc je przeskalowano.`:''):`<b>Wynik niewiarygodny.</b> Za dużo kategorii ma liczebność oczekiwaną &lt; 5. Zbierz więcej danych albo połącz kategorie.`;
+  let h=`<table class="ot"><thead><tr><th>${esc(S.nameG)}</th><th>O</th><th>E</th><th>% w próbie</th><th>% teoretyczny</th></tr></thead><tbody>`;
+  S.O.forEach((o,i)=>{const e=r.E[i];h+=`<tr><td class="rh">${esc(S.cats[i])}</td><td class="${e<5?'lowE':''}"><b>${o}</b></td><td>${pl(e,2)}</td><td>${pct(r.N?o/r.N:0)}</td><td>${pct(P[i])}</td></tr>`});
+  h+=`<tr><td class="rh">razem</td><td class="sum">${r.N}</td><td class="sum">${r.N}</td><td class="sum">100%</td><td class="sum">100%</td></tr></tbody></table>`;$('otab').innerHTML=h;
+  $('c1h').textContent='Obserwowane (O) i oczekiwane (E)';$('c1t').innerHTML='E = N × proporcja teoretyczna. <span class="sw lowE"></span> E &lt; 5';
+  drawDist(r.x,r.df,r.p);
+  const svg=$('bars');svg.innerHTML='';const L=60,Rr=880,T0=16,B=250;const mx=Math.max(...S.O,...r.E,1)*1.15;const sy=v=>B-v/mx*(B-T0);const w=(Rr-L)/k;
+  const st=niceStep(mx,5);for(let t=0;t<=mx;t+=st){el('line',{x1:L,x2:Rr,y1:sy(t),y2:sy(t),stroke:COL.grid,'stroke-width':1.2},svg);el('text',{x:L-8,y:sy(t)+5,'text-anchor':'end','font-size':14},svg,pl(t,0))}
+  S.O.forEach((o,i)=>{const cx=L+(i+.5)*w;const bw=Math.min(60,w*.35);el('rect',{x:cx-bw-2,y:sy(o),width:bw,height:B-sy(o),fill:PAL[i%6],opacity:.88,stroke:COL.ink,'stroke-width':2},svg);
+    el('rect',{x:cx+2,y:sy(r.E[i]),width:bw,height:B-sy(r.E[i]),fill:'#fff',stroke:PAL[i%6],'stroke-width':3,'stroke-dasharray':'7 4'},svg);
+    el('text',{x:cx-bw/2-2,y:sy(o)-6,'text-anchor':'middle','font-size':15,'font-weight':700},svg,String(o));el('text',{x:cx+bw/2+2,y:sy(r.E[i])-6,'text-anchor':'middle','font-size':14,fill:COL.soft,'font-weight':700},svg,pl(r.E[i],1));
+    el('text',{x:cx,y:B+22,'text-anchor':'middle','font-size':16,'font-weight':700},svg,S.cats[i].slice(0,16))});
+  el('line',{x1:L,x2:Rr,y1:B,y2:B,stroke:COL.ink,'stroke-width':3},svg);
+  el('rect',{x:L,y:B+40,width:16,height:16,fill:COL.ink,opacity:.8},svg);el('text',{x:L+22,y:B+53,'font-size':15},svg,'obserwowane (O)');el('rect',{x:L+200,y:B+40,width:16,height:16,fill:'#fff',stroke:COL.ink,'stroke-width':2,'stroke-dasharray':'4 3'},svg);el('text',{x:L+222,y:B+53,'font-size':15},svg,'oczekiwane (E)');
+  $('c3h').textContent='Liczebności obserwowane i oczekiwane';$('c3t').textContent='Im bardziej pełne słupki odbiegają od przerywanych, tym większe χ².';
+  const iMax=S.O.indexOf(Math.max(...S.O)),iMin=S.O.indexOf(Math.min(...S.O));const sig=r.p<.05;
+  const teor=S.pmode==='eq'?'równomiernym (każda kategoria po '+pct(1/k)+')':'teoretycznym ('+P.map((p,i)=>`${S.cats[i]}: ${pct(p,0)}`).join(', ')+')';
+  let apa=`Aby sprawdzić, czy rozkład zmiennej „${S.nameG}” jest zgodny z rozkładem ${teor}, przeprowadzono test zgodności chi-kwadrat. `+(sig?`Rozkład w próbie istotnie odbiegał od teoretycznego, χ²(${r.df}, N = ${r.N}) = ${pl(r.x,2)}; p ${pp(r.p)}. Najliczniejszą kategorią była „${S.cats[iMax]}” (${pct(S.O[iMax]/r.N)}), a najmniej liczną „${S.cats[iMin]}” (${pct(S.O[iMin]/r.N)}).`:`Rozkład w próbie nie odbiegał istotnie od teoretycznego, χ²(${r.df}, N = ${r.N}) = ${pl(r.x,2)}; p ${pp(r.p)}.`);
+  if(!ok)apa='Wynik testu χ² jest niewiarygodny ze względu na zbyt małe liczebności oczekiwane.';$('apa').textContent=apa;
+  $('desc').innerHTML=sig?'Rozkład w próbie <b>odbiega</b> od teoretycznego. Porównaj O i E w tabeli, żeby zobaczyć, których kategorii jest za dużo, a których za mało.':'Wynik nieistotny <b>nie dowodzi</b>, że rozkład jest dokładnie taki jak teoretyczny. Dane po prostu nie dają podstaw, by to podważyć.'}
+
+$('copy').onclick=()=>{try{navigator.clipboard.writeText($('apa').textContent);$('copy').textContent='Skopiowano';setTimeout(()=>$('copy').textContent='Kopiuj',1200)}catch(e){}};
+
+/* ---------- quiz ---------- */
+const QZ=[
+ ['Badasz, czy płeć wiąże się z wyborem kierunku studiów (psychologia, prawo, informatyka). Jaki test?',['test zgodności χ²','test niezależności χ²','test t'],1,'Dwie zmienne kategorialne w tabeli 2 × 3 → test niezależności.'],
+ ['Sprawdzasz, czy w twojej próbie jest po 50% kobiet i mężczyzn. Jaki test?',['test zgodności χ²','test niezależności χ²','korelacja'],0,'Jedna zmienna porównana z rozkładem teoretycznym → test zgodności.'],
+ ['Tabela 2 × 2, N = 22, dwie komórki mają E = 3,8. Co odczytujesz?',['test χ²','test dokładny Fishera','nic, trzeba usunąć komórki'],1,'Tabela 2 × 2 i E < 5 → test dokładny Fishera.'],
+ ['Założenie o liczebnościach dotyczy liczebności…',['obserwowanych (O)','oczekiwanych (E)','w wierszach'],1,'Liczy się E, a nie O. Komórka może mieć O = 0, jeśli E jest wystarczająco duże.'],
+ ['Ile stopni swobody ma test niezależności dla tabeli 3 × 4?',['12','7','6'],2,'df = (3 − 1) × (4 − 1) = 6.'],
+ ['χ²(1, N = 4000) = 9,12; p = 0,003; V = 0,05. Jak to opisać?',['silny związek','istotny, ale znikomy związek','brak związku'],1,'Przy ogromnej próbie istotne staje się prawie wszystko. V = 0,05 to związek znikomy.'],
+ ['Wynik istotny: pali 62% mężczyzn i 28% kobiet. Który wniosek jest poprawny?',['płeć powoduje palenie','mężczyźni w tej próbie częściej deklarowali palenie','każdy mężczyzna pali'],1,'Test pokazuje związek w grupach, a nie przyczynę ani regułę dla każdej osoby.'],
+ ['Te same 50 osób odpowiada „tak / nie” przed i po kampanii. Czy wolno wpisać 100 odpowiedzi do zwykłej tabeli 2 × 2?',['tak','nie, obserwacje nie są niezależne','tak, jeśli E ≥ 5'],1,'Każda osoba trafiłaby do tabeli dwa razy. Do takiego schematu służy test McNemary.']];
+let qa=store.get('chi-quiz',{});
+function quiz(){const box=$('quiz');box.innerHTML='';let sc=0;QZ.forEach((q,i)=>{const d=document.createElement('div');d.className='q';d.innerHTML=`<b>${q[0]}</b><div class="opts"></div><div class="why"></div>`;
+  q[1].forEach((o,j)=>{const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=o;if(qa[i]!=null){if(j===q[2])b.classList.add('ok');else if(j===qa[i])b.classList.add('no')}
+    b.onclick=()=>{if(qa[i]!=null)return;qa[i]=j;store.set('chi-quiz',qa);quiz()};d.querySelector('.opts').appendChild(b)});
+  if(qa[i]!=null){d.querySelector('.why').textContent=(qa[i]===q[2]?'Dobrze. ':'Nie tym razem. ')+q[3];if(qa[i]===q[2])sc++}box.appendChild(d)});$('qScore').textContent=sc+' / '+QZ.length}
+$('qReset').onclick=()=>{qa={};store.set('chi-quiz',qa);quiz()};quiz();
+
+applyPre(0);
+})();
+
+</script>
+</body>
+</html>
