@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dobór testu: 16 sytuacji badawczych</title>
+<style>
+:root{--ink:#1a1a1a;--soft:#666;--line:#e4e1d8;--bg:#faf9f6;--acc:#FFC21A;--accbg:#fff6d6;--ok:#1f8f4e;--okbg:#e9f6ee;--bad:#c8372d;--badbg:#fdeceb}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:17px;line-height:1.55}
+.wrap{max-width:920px;margin:0 auto;padding:36px 22px 70px}
+header{border-bottom:5px solid var(--acc);padding-bottom:16px;margin-bottom:22px}
+.eye{font-size:12px;letter-spacing:.15em;text-transform:uppercase;color:var(--soft);font-weight:700}
+h1{font-size:34px;line-height:1.15;margin:6px 0 4px}
+.sub{color:var(--soft);margin:0}
+.top{display:flex;align-items:center;gap:14px;margin-bottom:14px;flex-wrap:wrap}
+.dots{display:flex;gap:5px;flex-wrap:wrap}
+.dot{width:14px;height:14px;border-radius:50%;background:#e8e5dc;border:2px solid transparent}
+.dot.cur{border-color:var(--ink)}.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
+.score{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px 28px}
+.q{font-size:20px;font-weight:650;margin:4px 0 14px;line-height:1.4}
+.data{margin:0;padding:12px 16px 12px 34px;background:var(--accbg);border-radius:10px}
+.data li{margin:3px 0}
+.lbl{font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--soft);margin:22px 0 8px}
+.tests{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:8px}
+.tests button{font:inherit;font-size:15px;font-weight:600;text-align:left;padding:11px 13px;border-radius:10px;border:2px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;line-height:1.3}
+.tests button:hover:not(:disabled){border-color:#999}
+.tests button.ok{border-color:var(--ok);background:var(--okbg)}
+.tests button.bad{border-color:var(--bad);background:var(--badbg);color:#7a2a24}
+.tests button:disabled{cursor:default}
+.tests small{display:block;font-weight:400;color:var(--soft);font-size:12.5px;margin-top:2px}
+.fb{margin-top:16px;padding:14px 18px;border-radius:12px;display:none}
+.fb.bad{display:block;background:var(--badbg);border:1px solid #f0b9b4}
+.fb.ok{display:block;background:var(--okbg);border:1px solid #b6dfc5}
+.path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;font-size:14.5px}
+.step{background:#fff;border:1px solid #b6dfc5;border-radius:8px;padding:4px 9px}
+.step b{font-weight:700}
+.arrow{color:var(--soft)}
+.final{background:var(--ok);color:#fff;border-color:var(--ok);font-weight:700}
+.nav{display:flex;justify-content:flex-end;margin-top:18px;gap:10px}
+.btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:11px 20px;cursor:pointer;background:var(--acc);color:#1a1a1a}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--soft)}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-top:10px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--accbg)}
+.res{font-size:44px;font-weight:800;margin:6px 0}
+.list{margin:10px 0 0;padding-left:20px}.list li{margin:4px 0}
+.new{background:#fff;border:1px solid var(--line);border-left:5px solid var(--acc);border-radius:12px;padding:18px 22px;margin-bottom:18px}
+.new h2{font-size:18px;margin:0 0 6px}.new h3{font-size:16px;margin:14px 0 4px}.new p{margin:4px 0}.new .j{font-size:14.5px;color:var(--soft)}
+.new summary{cursor:pointer;font-weight:700;font-size:17px}.new[open] summary{margin-bottom:6px}
+@media(max-width:600px){h1{font-size:27px}.card{padding:20px 16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eye">Podstawy metodologii i statystyki</div>
+  <h1>Który test wybrać?</h1>
+  <p class="sub">16 sytuacji badawczych. Przeczytaj pytanie i opis danych, a potem wybierz test. Liczy się pierwsza odpowiedź, ale możesz próbować dalej, aż trafisz.</p>
+</header>
+<details class="new" open>
+<summary>Nowe testy: U Manna-Whitneya i Wilcoxon</summary>
+<p>To nieparametryczne odpowiedniki testów t. Nie porównują średnich, tylko <b>rangi</b>: wszystkie wyniki ustawia się w kolejności od najmniejszego do największego i zamiast samych wartości bierze się ich miejsca w tej kolejce (1, 2, 3…). Dzięki temu nie wymagają rozkładu normalnego, a pojedyncze skrajne wyniki niewiele zmieniają.</p>
+<p>Sięgamy po nie, gdy:</p>
+<ul style="margin:4px 0 0;padding-left:20px"><li>wynik jest mierzony na skali porządkowej, np. ocena 1–5 albo 1–7,</li><li>wynik jest ilościowy, ale rozkład wyraźnie odbiega od normalnego (Shapiro-Wilk p &lt; 0,05), np. przez silną skośność albo wartości odstające.</li></ul>
+<h3>Test U Manna-Whitneya: dwie niezależne grupy</h3>
+<p>Odpowiednik testu t dla prób niezależnych. Wyniki obu grup ustawia się razem w jednej kolejce i nadaje im rangi. Potem sprawdza się, czy osoby z jednej grupy mają systematycznie wyższe rangi niż osoby z drugiej. Do opisu wyników podajemy mediany grup.</p>
+<p class="j">Jamovi: Testy t → Test t dla prób niezależnych → w części Testy zaznacz U Manna-Whitneya.</p>
+<h3>Test Wilcoxona: te same osoby, dwa pomiary</h3>
+<p>Odpowiednik testu t dla prób zależnych. Dla każdej osoby liczy się różnicę między pomiarami, porządkuje te różnice według wielkości i sprawdza, czy przeważają zmiany w jedną stronę (np. więcej i większych spadków niż wzrostów).</p>
+<p class="j">Jamovi: Testy t → Test t dla prób zależnych → w części Testy zaznacz test rangowanych znaków Wilcoxona.</p>
+</details>
+<div class="top"><div class="dots" id="dots"></div><div class="score" id="score"></div></div>
+<div id="app"></div>
+<p style="margin-top:28px;font-size:13px;color:#888">mgr Michał Zięba, USWPS Poznań – materiały dydaktyczne</p>
+</div>
+<script>
+(function(){
+/* ---------- testy ---------- */
+const T={
+ pearson:{n:'r Pearsona',d:'związek dwóch zmiennych ilościowych'},
+ spearman:{n:'rho Spearmana',d:'związek, dane porządkowe lub nienormalne'},
+ student:{n:'t Studenta (próby niezależne)',d:'dwie grupy, równe wariancje'},
+ welch:{n:'t Welcha (próby niezależne)',d:'dwie grupy, nierówne wariancje'},
+ mann:{n:'U Manna-Whitneya',d:'dwie grupy, nieparametryczny'},
+ paired:{n:'t dla prób zależnych',d:'te same osoby, dwa pomiary'},
+ wilcoxon:{n:'Wilcoxon (próby zależne)',d:'te same osoby, nieparametryczny'},
+ gof:{n:'chi-kwadrat zgodności',d:'rozkład jednej zmiennej nominalnej'},
+ chiind:{n:'chi-kwadrat niezależności',d:'dwie zmienne nominalne'},
+ fisher:{n:'test dokładny Fishera',d:'tabela 2 × 2, małe liczebności'}
+};
+const ORDER=['pearson','spearman','student','welch','mann','paired','wilcoxon','gof','chiind','fisher'];
+/* cechy testów */
+const P={pearson:{goal:'rel',scale:'quant',param:true},spearman:{goal:'rel',scale:'ord',param:false},
+ student:{goal:'diff',scale:'quant',design:'ind',param:true,eq:true},welch:{goal:'diff',scale:'quant',design:'ind',param:true,eq:false},
+ mann:{goal:'diff',scale:'ord',design:'ind',param:false},paired:{goal:'diff',scale:'quant',design:'dep',param:true},
+ wilcoxon:{goal:'diff',scale:'ord',design:'dep',param:false},gof:{goal:'dist',scale:'nom'},chiind:{goal:'nomrel',scale:'nom',small:false},fisher:{goal:'nomrel',scale:'nom',small:true}};
+
+/* ---------- sytuacje ----------
+   goal: rel (związek), diff (porównanie grup/pomiarów), dist (rozkład jednej zmiennej), nomrel (związek/porównanie dla zmiennych nominalnych)
+   scale: quant | ord | nom ; normal: true/false ; design: ind/dep ; eq: równe wariancje ; small: małe liczebności oczekiwane */
+const S=[
+ {q:'Czy liczba godzin snu wiąże się z wynikiem testu uwagi?',d:['120 studentów; każdy podał średnią liczbę godzin snu i wykonał test uwagi (0–60 pkt).','Shapiro-Wilk: sen p = 0,412; test uwagi p = 0,624.'],goal:'rel',scale:'quant',normal:true,a:'pearson'},
+ {q:'Czy osoby po terapii i bez terapii różnią się zadowoleniem z życia?',d:['Zadowolenie mierzono jednym pytaniem: „Jak bardzo jesteś zadowolony/a ze swojego życia?” (1 – wcale … 7 – bardzo).','Po terapii: 38 osób; bez terapii: 44 osoby (różne osoby).'],goal:'diff',scale:'ord',design:'ind',a:'mann'},
+ {q:'Czy poziom lęku zmienił się po sześciu tygodniach treningu relaksacji?',d:['Te same 40 osób wypełniło skalę lęku (20–80 pkt) przed treningiem i po nim.','Shapiro-Wilk dla różnic (przed − po): p = 0,381.'],goal:'diff',scale:'quant',design:'dep',normal:true,a:'paired'},
+ {q:'Czy płeć wiąże się z wyborem specjalności na psychologii?',d:['180 studentów; specjalności: kliniczna, organizacji, edukacji.','Najmniejsza liczebność oczekiwana w tabeli: 9,4.'],goal:'nomrel',scale:'nom',small:false,a:'chiind'},
+ {q:'Czy osoby pracujące zdalnie i stacjonarnie różnią się poczuciem samotności?',d:['Samotność: skala 20–80 pkt. Zdalnie: 52 osoby, stacjonarnie: 68 osób.','Shapiro-Wilk: zdalnie p = 0,274; stacjonarnie p = 0,437.','Test Levene’a: p = 0,004.'],goal:'diff',scale:'quant',design:'ind',normal:true,eq:false,a:'welch'},
+ {q:'Czy osoby zgłaszające się do poradni studenckiej rozkładają się równomiernie na dni tygodnia?',d:['Zapisano dzień tygodnia (pon.–pt.) każdej z 210 wizyt.'],goal:'dist',scale:'nom',a:'gof'},
+ {q:'Czy ocena atrakcyjności zajęć wiąże się z oceną prowadzącego?',d:['95 studentów oceniło zajęcia i prowadzącego na skalach od 1 (bardzo źle) do 5 (bardzo dobrze).'],goal:'rel',scale:'ord',a:'spearman'},
+ {q:'Czy studentki i studenci różnią się poziomem empatii?',d:['Empatia: kwestionariusz 28–84 pkt. Kobiety: 64 osoby, mężczyźni: 56 osób.','Shapiro-Wilk: kobiety p = 0,516; mężczyźni p = 0,308.','Test Levene’a: p = 0,483.'],goal:'diff',scale:'quant',design:'ind',normal:true,eq:true,a:'student'},
+ {q:'Czy w grupie eksperymentalnej egzamin zdało więcej osób niż w kontrolnej?',d:['200 studentów: 100 w grupie z dodatkowymi konsultacjami, 100 bez nich.','Wynik egzaminu zapisano jako: zdał / nie zdał.','Najmniejsza liczebność oczekiwana: 22,0.'],goal:'nomrel',scale:'nom',small:false,a:'chiind',trap:'Pytanie brzmi jak porównanie grup, ale zmienna zależna (zdał / nie zdał) jest nominalna, więc nie liczymy średnich.'},
+ {q:'Czy czas spędzany w mediach społecznościowych wiąże się z samooceną?',d:['150 osób; czas w minutach dziennie oraz samoocena (10–40 pkt).','Shapiro-Wilk: czas w mediach p < 0,001 (silna skośność prawostronna); samoocena p = 0,352.'],goal:'rel',scale:'quant',normal:false,a:'spearman'},
+ {q:'Czy nastrój rano różni się od nastroju wieczorem?',d:['Te same 60 osób oceniło nastrój rano i wieczorem na skali 1 (bardzo zły) – 5 (bardzo dobry).'],goal:'diff',scale:'ord',design:'dep',a:'wilcoxon'},
+ {q:'Czy terapia zmniejsza ryzyko nawrotu w pilotażu?',d:['16 osób: 8 w grupie terapii, 8 w grupie kontrolnej. Nawrót: tak / nie.','Najmniejsza liczebność oczekiwana: 2,5.'],goal:'nomrel',scale:'nom',small:true,a:'fisher'},
+ {q:'Czy palący i niepalący różnią się liczbą wizyt u lekarza w ciągu roku?',d:['Palący: 45 osób, niepalący: 75 osób (różne osoby).','Większość osób miała 0–2 wizyty, a kilka ponad 15. Shapiro-Wilk: palący p < 0,001; niepalący p < 0,001.'],goal:'diff',scale:'quant',design:'ind',normal:false,a:'mann'},
+ {q:'Czy rozkład stylów przywiązania w próbie jest zgodny z danymi z literatury?',d:['300 osób przypisano do stylu: bezpieczny, lękowy albo unikający.','Według literatury proporcje wynoszą 60%, 20% i 20%.'],goal:'dist',scale:'nom',a:'gof'},
+ {q:'Czy liczba wypalanych papierosów zmieniła się po kampanii społecznej?',d:['Te same 50 osób podało dzienną liczbę papierosów przed kampanią i trzy miesiące po niej.','Shapiro-Wilk dla różnic: p = 0,001 (kilka osób rzuciło palenie całkowicie).'],goal:'diff',scale:'quant',design:'dep',normal:false,a:'wilcoxon'},
+ {q:'Czy w parach partnerzy różnią się satysfakcją ze związku?',d:['70 par heteroseksualnych; w każdej parze oboje wypełnili skalę satysfakcji (10–50 pkt).','Porównujemy kobietę i mężczyznę z tej samej pary. Shapiro-Wilk dla różnic w parach: p = 0,293.'],goal:'diff',scale:'quant',design:'dep',normal:true,a:'paired',trap:'To nie te same osoby, ale pomiary są połączone w pary (ta sama para), więc próby są zależne.'}
+];
+
+/* ---------- ścieżka decyzji ---------- */
+function path(s){
+  const st=[];
+  if(s.goal==='rel')st.push(['Cel','związek dwóch zmiennych']);
+  if(s.goal==='diff')st.push(['Cel',s.design==='dep'?'porównanie dwóch pomiarów':'porównanie dwóch grup']);
+  if(s.goal==='dist')st.push(['Cel','rozkład jednej zmiennej']);
+  if(s.goal==='nomrel')st.push(['Cel','związek dwóch zmiennych nominalnych']);
+  st.push(['Skala',s.scale==='quant'?'ilościowa':s.scale==='ord'?'porządkowa':'nominalna']);
+  if(s.goal==='diff')st.push(['Próby',s.design==='dep'?'zależne':'niezależne']);
+  if(s.scale==='quant')st.push(['Normalność',s.normal?'spełniona':'niespełniona']);
+  if(s.goal==='diff'&&s.design==='ind'&&s.scale==='quant'&&s.normal)st.push(['Wariancje',s.eq?'równe':'nierówne']);
+  if(s.goal==='nomrel')st.push(['Liczebności oczekiwane',s.small?'poniżej 5':'co najmniej 5']);
+  return st.map(x=>'<span class="step">'+x[0]+': <b>'+x[1]+'</b></span><span class="arrow">→</span>').join('')+'<span class="step final">'+T[s.a].n+'</span>';
+}
+/* ---------- wyjaśnienie błędu: pierwsze kryterium, które się nie zgadza ---------- */
+function why(s,k){
+  const t=P[k];
+  if(s.goal==='dist'&&k!=='gof')return 'Mamy tu jedną zmienną nominalną i porównujemy jej rozkład z oczekiwanym (równym albo podanym z zewnątrz). Do tego służy test chi-kwadrat zgodności.';
+  if(k==='gof')return 'Test zgodności dotyczy rozkładu jednej zmiennej. W tej sytuacji pytamy o dwie zmienne.';
+  if(s.scale==='nom'&&t.scale!=='nom')return (s.trap?s.trap+' ':'Zmienne są nominalne (kategorie), więc nie da się policzyć ich średnich ani sensownie ich uszeregować. ')+'Potrzebny jest test dla danych nominalnych.';
+  if(s.scale!=='nom'&&t.scale==='nom')return 'Chi-kwadrat jest dla zmiennych nominalnych. Tu wynik jest '+(s.scale==='quant'?'ilościowy':'porządkowy')+', a dzielenie go na kategorie niepotrzebnie traci informację.';
+  if(s.goal==='nomrel'){return s.small?'Najmniejsza liczebność oczekiwana jest mniejsza niż 5, więc założenie testu chi-kwadrat nie jest spełnione. W tabeli 2 × 2 używamy wtedy testu dokładnego Fishera.':'Liczebności oczekiwane są wystarczające (co najmniej 5), więc wystarczy zwykły test chi-kwadrat niezależności. Test Fishera jest na sytuację z małymi liczebnościami.';}
+  if(s.goal==='rel'&&t.goal==='diff')return 'Pytanie dotyczy związku dwóch zmiennych zmierzonych u tych samych osób, a nie porównania grup. Potrzebna jest korelacja.';
+  if(s.goal==='diff'&&t.goal==='rel')return 'Pytanie dotyczy różnicy między '+(s.design==='dep'?'dwoma pomiarami':'dwiema grupami')+', a nie związku dwóch zmiennych. Korelacja nie odpowie na pytanie o różnicę średnich.';
+  if(s.goal==='diff'&&t.design!==s.design)return s.design==='dep'?(s.trap?s.trap:'Pomiary są zależne: te same osoby zmierzono dwa razy.')+' Test dla prób niezależnych zakłada, że w grupach są różne, niepowiązane osoby.':'W grupach są różne osoby, więc próby są niezależne. Test dla prób zależnych wymaga par pomiarów od tych samych osób.';
+  const nonpar=(s.scale==='ord'||s.normal===false);
+  if(nonpar&&t.param)return s.scale==='ord'?'Wynik to ocena na krótkiej skali porządkowej (np. 1–5), więc wybieramy test nieparametryczny, oparty na rangach.':'Rozkład odbiega od normalnego (Shapiro-Wilk p < 0,05). Przy takim rozkładzie lepiej wybrać test nieparametryczny.';
+  if(!nonpar&&!t.param)return 'Wynik jest ilościowy, a założenie normalności jest spełnione, więc wybieramy test parametryczny. Ma większą moc niż jego nieparametryczny odpowiednik.';
+  if(k==='student'&&s.eq===false)return 'Test Levene’a jest istotny (p < 0,05), więc wariancje w grupach się różnią. Wtedy odczytujemy test t z poprawką Welcha.';
+  if(k==='welch'&&s.eq===true)return 'Test Levene’a jest nieistotny, więc wariancje możemy uznać za równe. Wystarczy klasyczny test t Studenta.';
+  return 'Ten test nie pasuje do tej sytuacji.';
+}
+
+/* ---------- stan ---------- */
+let i=0,res=S.map(()=>null),tried=S.map(()=>[]);
+const app=document.getElementById('app');
+function dots(){document.getElementById('dots').innerHTML=S.map((_,j)=>'<div class="dot'+(j===i?' cur':'')+(res[j]===true?' ok':res[j]===false?' bad':'')+'"></div>').join('');
+  const n=res.filter(x=>x===true).length,d=res.filter(x=>x!==null).length;document.getElementById('score').textContent=d?('Za pierwszym razem: '+n+' / '+d):'';}
+function show(){
+  if(i>=S.length)return end();
+  const s=S[i],solved=tried[i].includes(s.a);
+  app.innerHTML='<div class="card"><div class="eye">Sytuacja '+(i+1)+' z '+S.length+'</div><div class="q">'+s.q+'</div><ul class="data">'+s.d.map(x=>'<li>'+x+'</li>').join('')+'</ul>'+
+   '<div class="lbl">Wybierz test</div><div class="tests">'+ORDER.map(k=>'<button data-k="'+k+'"'+(solved?' disabled':'')+' class="'+(tried[i].includes(k)?(k===s.a?'ok':'bad'):'')+'">'+T[k].n+'<small>'+T[k].d+'</small></button>').join('')+'</div>'+
+   '<div class="fb" id="fb"></div><div class="nav">'+(i>0?'<button class="btn ghost" id="pv">← Wstecz</button>':'')+(solved?'<button class="btn" id="nx">'+(i===S.length-1?'Wynik':'Dalej →')+'</button>':'')+'</div></div>';
+  dots();
+  const fb=document.getElementById('fb');
+  if(solved){fb.className='fb ok';fb.innerHTML='<b>Dobrze: '+T[s.a].n+'.</b>'+(s.trap?' '+s.trap:'')+'<div class="path">'+path(s)+'</div>';}
+  app.querySelectorAll('.tests button').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.k;if(tried[i].includes(k))return;tried[i].push(k);
+    if(res[i]===null)res[i]=(k===s.a);
+    if(k===s.a){show();document.getElementById('nx').focus();}
+    else{b.className='bad';fb.className='fb bad';fb.innerHTML='<b>'+T[k].n+' tu nie pasuje.</b> '+why(s,k);dots();}
+  });
+  const nx=document.getElementById('nx');if(nx)nx.onclick=()=>{i++;show();window.scrollTo(0,0)};
+  const pv=document.getElementById('pv');if(pv)pv.onclick=()=>{i--;show()};
+}
+function end(){
+  i=S.length;dots();const n=res.filter(x=>x===true).length;
+  const bad=S.map((s,j)=>[s,j]).filter(([s,j])=>res[j]===false);
+  app.innerHTML='<div class="card"><div class="eye">Wynik</div><div class="res">'+n+' / '+S.length+'</div><p style="margin:0">poprawnych odpowiedzi za pierwszym razem.</p>'+
+   (bad.length?'<div class="lbl">Do powtórki</div><ul class="list">'+bad.map(([s,j])=>'<li><b>'+(j+1)+'.</b> '+s.q+' → <b>'+T[s.a].n+'</b></li>').join('')+'</ul>':'<p>Bez ani jednej pomyłki.</p>')+
+   '<div class="lbl">Ściąga</div><table><tr><th>Sytuacja</th><th>Założenia spełnione</th><th>Dane porządkowe albo brak normalności</th></tr>'+
+   '<tr><td>Związek dwóch zmiennych</td><td>r Pearsona</td><td>rho Spearmana</td></tr>'+
+   '<tr><td>Dwie grupy niezależne</td><td>t Studenta (Levene nieistotny)<br>t Welcha (Levene istotny)</td><td>U Manna-Whitneya</td></tr>'+
+   '<tr><td>Te same osoby, dwa pomiary (albo pary)</td><td>t dla prób zależnych</td><td>Wilcoxon</td></tr>'+
+   '<tr><td>Jedna zmienna nominalna</td><td colspan="2">chi-kwadrat zgodności</td></tr>'+
+   '<tr><td>Dwie zmienne nominalne</td><td>chi-kwadrat niezależności</td><td>test Fishera (2 × 2, liczebności oczekiwane &lt; 5)</td></tr></table>'+
+   '<div class="nav"><button class="btn ghost" id="rs">Od nowa</button></div></div>';
+  document.getElementById('rs').onclick=()=>{i=0;res=S.map(()=>null);tried=S.map(()=>[]);show()};
+}
+show();
+})();
+</script>
+</body>
+</html>
